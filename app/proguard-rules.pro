@@ -1,0 +1,1 @@
+-keep class com.kodacode.taskmanager.RustBridge { *; }
