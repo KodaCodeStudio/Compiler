@@ -1,3 +1,4 @@
+# MiD NSIS Setup artifact build
 name: MiD Windows x64 build
 
 on:
