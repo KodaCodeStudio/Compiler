@@ -60,23 +60,30 @@ jobs:
           MID_AUTH_API_BASE: ${{ vars.MID_AUTH_API_BASE }}
         run: tauri build --target x86_64-pc-windows-msvc --bundles nsis
 
-      - name: Verify standalone x64 executable
+      - name: Verify and stage Windows x64 setup installer
         shell: pwsh
         run: |
           $exe = '_src/MiD/src-tauri/target/x86_64-pc-windows-msvc/release/mid.exe'
+          $installerDir = '_src/MiD/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis'
           if (!(Test-Path $exe)) { throw 'MiD.exe was not produced.' }
-          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $exe))
-          if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw 'Output is not a valid Windows PE executable.' }
-          $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
-          if ([BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) { throw 'MiD.exe is not x64 (AMD64).' }
+          $appBytes = [System.IO.File]::ReadAllBytes((Resolve-Path $exe))
+          if ($appBytes.Length -lt 256 -or $appBytes[0] -ne 0x4D -or $appBytes[1] -ne 0x5A) { throw 'Application output is not a valid Windows PE executable.' }
+          $peOffset = [BitConverter]::ToInt32($appBytes, 0x3c)
+          if ([BitConverter]::ToUInt16($appBytes, $peOffset + 4) -ne 0x8664) { throw 'MiD.exe is not x64 (AMD64).' }
+          if (!(Test-Path $installerDir)) { throw 'Tauri did not create an NSIS setup directory.' }
+          $installers = @(Get-ChildItem -LiteralPath $installerDir -Filter '*-setup.exe' -File)
+          if ($installers.Count -lt 1) { throw 'Windows x64 setup installer was not produced.' }
+          $installer = $installers | Sort-Object Name | Select-Object -First 1
+          $setupBytes = [System.IO.File]::ReadAllBytes($installer.FullName)
+          if ($setupBytes.Length -lt 256 -or $setupBytes[0] -ne 0x4D -or $setupBytes[1] -ne 0x5A) { throw 'Setup output is not a valid Windows executable.' }
           New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
-          Copy-Item $exe 'dist/MiD.exe' -Force
-          Get-Item 'dist/MiD.exe' | Format-List Name,Length
+          Copy-Item $installer.FullName 'dist/MiD-Setup.exe' -Force
+          Get-Item 'dist/MiD-Setup.exe' | Format-List Name,Length
 
-      - name: Upload standalone EXE only
+      - name: Upload Windows x64 setup EXE only
         uses: actions/upload-artifact@v4
         with:
-          name: mid-windows-x64-exe
-          path: dist/MiD.exe
+          name: mid-windows-x64-setup
+          path: dist/MiD-Setup.exe
           if-no-files-found: error
           retention-days: 14
