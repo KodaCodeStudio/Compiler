@@ -16,3 +16,5 @@ Android does not let ordinary third-party apps silently stop other apps or chang
 The GitHub Actions workflow builds a debug-signed APK for arm64-v8a and armeabi-v7a. The Rust core is built with cargo-ndk and then packaged by Gradle.
 
 Package: `com.kodacode.taskmanager`
+
+Build trigger: Android APK pipeline.
