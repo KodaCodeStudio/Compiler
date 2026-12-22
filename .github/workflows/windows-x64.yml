@@ -1,15 +1,10 @@
-# MiD NSIS Setup artifact build
 name: MiD Windows x64 build
-
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 permissions:
-  actions: read
   contents: read
-
 jobs:
   build:
     name: Build MiD (Windows x64)
@@ -17,51 +12,37 @@ jobs:
     steps:
       - name: Check out Compiler repository
         uses: actions/checkout@v4
-
-      - name: Download updated public source snapshot
-        uses: actions/download-artifact@v4
-        with:
-          name: mid-source-inspect
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          run-id: 50977481700
-          path: _snapshot
-
-      - name: Extract MiD source
+      - name: Extract uploaded MiD source
         shell: pwsh
         run: |
-          Expand-Archive -LiteralPath '_snapshot/MiD-source-inspect.zip' -DestinationPath '_src/MiD' -Force
-          if (!(Test-Path '_src/MiD/src-tauri/Cargo.toml')) { throw 'Updated MiD source snapshot is incomplete.' }
-
+          Expand-Archive -LiteralPath 'MiD-Fixed-Source.zip' -DestinationPath '_src/MiD' -Force
+          if (!(Test-Path '_src/MiD/src-tauri/Cargo.toml')) { throw 'Uploaded MiD source archive is incomplete.' }
       - name: Install stable Rust MSVC target
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
-
       - name: Restore Cargo cache
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: _src/MiD/src-tauri -> target
-
       - name: Install NSIS and Tauri CLI
         shell: pwsh
         run: |
           choco install nsis -y --no-progress
           npm install --global @tauri-apps/cli@^2
           tauri --version
-
       - name: Build Windows x64 application
         shell: pwsh
         working-directory: _src/MiD/src-tauri
         env:
           RUSTFLAGS: -C target-feature=+crt-static
           MID_MICROSOFT_CLIENT_ID: ${{ vars.MID_MICROSOFT_CLIENT_ID }}
+          MID_MICROSOFT_REDIRECT_URI: ${{ vars.MID_MICROSOFT_REDIRECT_URI || 'http://localhost:24863/' }}
           MID_ELY_CLIENT_ID: ${{ vars.MID_ELY_CLIENT_ID }}
           MID_ELY_REDIRECT_URI: ${{ vars.MID_ELY_REDIRECT_URI || 'http://127.0.0.1:24864/oauth/ely' }}
           MID_AUTH_API_BASE: ${{ vars.MID_AUTH_API_BASE }}
         run: tauri build --target x86_64-pc-windows-msvc --bundles nsis
-
-      - name: Verify and stage Windows x64 setup installer
+      - name: Verify and stage Windows x64 setup EXE
         shell: pwsh
         run: |
           $exe = '_src/MiD/src-tauri/target/x86_64-pc-windows-msvc/release/mid.exe'
@@ -80,7 +61,6 @@ jobs:
           New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
           Copy-Item $installer.FullName 'dist/MiD-Setup.exe' -Force
           Get-Item 'dist/MiD-Setup.exe' | Format-List Name,Length
-
       - name: Upload Windows x64 setup EXE only
         uses: actions/upload-artifact@v4
         with:
