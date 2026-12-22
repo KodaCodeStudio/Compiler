@@ -1,20 +1,24 @@
 # Task Manager
 
-A lightweight Android task and startup monitor with a Rust native core.
+Lightweight Android system monitor and optimizer with a Rust native core.
 
 ## Features
-- Live device RAM, CPU and storage overview.
-- Installed user-app list with recent-use information (Usage Access is optional).
-- Boot receiver inventory for user-installed apps.
-- Root-only enable/disable controls for individual boot receivers.
-- App details shortcut for normal Android app management.
+- Live RAM, CPU and storage overview.
+- User-app manager: force-stop selected apps and open app details.
+- Startup receiver controls directly inside the app.
+- Advanced per-app service component controls for user-installed apps.
+- Reversible UI animation profiles (0x, 0.5x, original).
+- Root support plus optional Shizuku / ADB shell access.
 
-## Android restrictions
-Android does not let ordinary third-party apps silently stop other apps or change their startup receivers. Startup receiver toggles therefore require a rooted device and explicit root approval. Without root, the app remains read-only for startup entries and links to Android's app settings. Per-app memory/process control is not advertised because modern Android restricts those details.
+## Advanced access
+Android restricts ordinary apps from disabling other apps' components. To use Startup and Advanced Services on a non-rooted phone, install Shizuku, start it with Wireless debugging (Android 11+), then approve Task Manager's permission request. On rooted phones, grant root access. The app never pretends these controls work without elevated access.
+
+Shizuku project: https://shizuku.rikka.app/
+
+## Safety
+System packages are excluded from app and service disabling. Services are opt-in because disabling one can break notifications, sync or other app features. RAM is managed by Android; aggressively killing cached apps can make the phone slower, so the app only force-stops apps selected by the user. No automatic background cleaner or kernel tweaks are run.
 
 ## Build
-The GitHub Actions workflow builds a debug-signed APK for arm64-v8a and armeabi-v7a. The Rust core is built with cargo-ndk and then packaged by Gradle.
+GitHub Actions builds a debug APK for arm64-v8a and armeabi-v7a. Rust native metrics are compiled with cargo-ndk; Gradle packages the app and Shizuku integration.
 
 Package: `com.kodacode.taskmanager`
-
-Build trigger: Android APK pipeline.

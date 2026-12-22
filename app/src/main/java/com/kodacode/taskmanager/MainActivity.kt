@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var body: LinearLayout
     private var tab = 0
     private var rooted: Boolean? = null
+    private lateinit var admin: AdminShell
     private val handler = Handler(Looper.getMainLooper())
 
     private data class AppItem(val info: ApplicationInfo, val name: String, val used: Long)
@@ -76,6 +77,7 @@ class MainActivity : Activity() {
         scroll.addView(body)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+        admin = AdminShell(this) { handler.post { if (this::admin.isInitialized) render() } }
         render()
     }
 
@@ -83,7 +85,13 @@ class MainActivity : Activity() {
         super.onResume()
         handler.removeCallbacks(refresh)
         handler.post(refresh)
+        admin.refresh()
         if (tab == 2) checkRoot()
+    }
+
+    override fun onDestroy() {
+        if (this::admin.isInitialized) admin.close()
+        super.onDestroy()
     }
 
     override fun onPause() { handler.removeCallbacks(refresh); super.onPause() }
@@ -105,7 +113,7 @@ class MainActivity : Activity() {
     }
     private fun render() {
         nav.removeAllViews()
-        listOf("Overview", "Apps", "Startup").forEachIndexed { i, s ->
+        listOf("Overview", "Apps", "Startup", "Tweaks", "Services").forEachIndexed { i, s ->
             val v = txt(s, 13, if (tab == i) bg else muted, true).apply {
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply { setColor(if (tab == i) accent else panel); cornerRadius = dp(12).toFloat() }
@@ -115,7 +123,7 @@ class MainActivity : Activity() {
             nav.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = dp(8) })
         }
         body.removeAllViews()
-        when (tab) { 0 -> dashboard(-1f); 1 -> apps(); else -> startup() }
+        when (tab) { 0 -> dashboard(-1f); 1 -> apps(); 2 -> startup(); 3 -> renderTweaks(); else -> renderServices() }
     }
     private fun dashboard(cpu: Float) {
         heading("DEVICE HEALTH", "Live system overview")
@@ -157,7 +165,8 @@ class MainActivity : Activity() {
         addView(txt(detail, 11, muted))
     }
     private fun apps() {
-        heading("INSTALLED APPS", "User apps on this device")
+        heading("INSTALLED APPS", "Stop user apps you choose")
+        if (!admin.hasAccess()) accessCard()
         if (!usageAllowed()) {
             val c = card()
             c.addView(txt("Usage access", 15, fg, true))
@@ -172,14 +181,14 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), dp(12), dp(12), dp(12)); background = shape(panel)
                 layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
-                setOnClickListener { openSettings(item.info.packageName) }
             }
             row.addView(ImageView(this).apply { runCatching { setImageDrawable(item.info.loadIcon(packageManager)) } }, LinearLayout.LayoutParams(dp(40), dp(40)))
             val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(6), 0) }
             box.addView(txt(item.name, 14, fg, true))
             box.addView(txt(if (item.used > 0) ago(item.used) else "No recent activity", 11, muted).apply { setPadding(0, dp(4), 0, 0) })
             row.addView(box, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(txt("MANAGE", 10, accent, true))
+            row.addView(action("STOP") { stopSelectedApp(item) })
+            row.addView(action("INFO") { openSettings(item.info.packageName) })
             body.addView(row)
         }
     }
@@ -197,21 +206,20 @@ class MainActivity : Activity() {
             .sortedWith(compareByDescending<AppItem> { it.used }.thenBy { it.name.lowercase(Locale.ROOT) }).toList()
     }
     private fun startup() {
-        heading("STARTUP MANAGER", "Boot receivers from user-installed apps")
-        val c = card()
-        c.addView(txt(when (rooted) { true -> "ROOT ACCESS ACTIVE"; false -> "ROOT ACCESS REQUIRED"; null -> "CHECKING ROOT ACCESS" }, 12, if (rooted == true) accent else muted, true))
-        c.addView(txt(if (rooted == true) "Receiver switches are enabled." else "Android blocks third-party startup changes without root.", 12, muted).apply { setPadding(0, dp(7), 0, 0) })
-        body.addView(c)
-        if (rooted == false) {
-            val note = card()
-            note.addView(txt("Standard Android mode", 14, fg, true))
-            note.addView(txt("Use your phone manufacturer's auto-start controls or open an app's system settings.", 12, muted).apply { setPadding(0, dp(7), 0, dp(10)) })
-            note.addView(action("OPEN APP SETTINGS") { startActivity(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) })
-            body.addView(note)
-        }
+        heading("STARTUP MANAGER", "Disable boot receivers directly from this app")
+        accessCard()
         val entries = bootItems()
-        body.addView(txt("${entries.size} startup receivers", 11, muted).apply { setPadding(0, dp(2), 0, dp(10)) })
-        if (entries.isEmpty()) body.addView(card().apply { addView(txt("No user-app boot receivers found", 14, fg, true)) })
+        body.addView(txt("${entries.size} startup receivers", 11, muted).apply {
+            setPadding(0, dp(2), 0, dp(10))
+        })
+        if (entries.isEmpty()) {
+            body.addView(card().apply {
+                addView(txt("No user-app boot receivers found", 14, fg, true))
+                addView(txt("Some phone brands use private auto-start controls that Android does not expose.", 11, muted).apply {
+                    setPadding(0, dp(6), 0, 0)
+                })
+            })
+        }
         entries.forEach { item ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -225,27 +233,36 @@ class MainActivity : Activity() {
             row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(Switch(this).apply {
                 isChecked = item.enabled
-                isEnabled = rooted == true
+                isEnabled = admin.hasAccess()
                 buttonTintList = ColorStateList.valueOf(accent)
                 setOnCheckedChangeListener { _, checked ->
-                    if (rooted != true) { isChecked = !checked; explain(item.pkg) }
-                    else {
+                    if (!admin.hasAccess()) {
+                        isChecked = !checked
+                        admin.connect()
+                    } else {
                         isEnabled = false
-                        Thread {
-                            val result = runCatching { RustBridge.setReceiverEnabled(item.id, checked) }.getOrDefault("Root command failed")
-                            runOnUiThread {
-                                if (result == "OK") { Toast.makeText(this@MainActivity, "Startup updated", Toast.LENGTH_SHORT).show(); render() }
-                                else { isChecked = !checked; isEnabled = true; Toast.makeText(this@MainActivity, result, Toast.LENGTH_LONG).show() }
+                        val command = if (checked) {
+                            "pm enable --user 0 " + item.id
+                        } else {
+                            "pm disable-user --user 0 " + item.id
+                        }
+                        admin.executeAsync(command) { result ->
+                            if (!result.startsWith("ERROR:")) {
+                                Toast.makeText(this@MainActivity, "Startup updated", Toast.LENGTH_SHORT).show()
+                                render()
+                            } else {
+                                isChecked = !checked
+                                isEnabled = true
+                                Toast.makeText(this@MainActivity, result, Toast.LENGTH_LONG).show()
                             }
-                        }.start()
+                        }
                     }
                 }
             })
-            row.setOnClickListener { if (rooted != true) explain(item.pkg) }
             body.addView(row)
         }
-        if (rooted == null) checkRoot()
     }
+
     private fun bootItems(): List<BootItem> {
         val intent = Intent(Intent.ACTION_BOOT_COMPLETED)
         val found = runCatching {
@@ -270,17 +287,228 @@ class MainActivity : Activity() {
             else -> default
         }
     }
+
+    private fun accessCard() {
+        val status = when {
+            admin.isRoot() -> "ROOT ACCESS ACTIVE"
+            admin.isShizukuConnected() -> "SHIZUKU ACCESS ACTIVE"
+            else -> "ADVANCED ACCESS NOT CONNECTED"
+        }
+        val c = card()
+        c.addView(txt(status, 11, if (admin.hasAccess()) accent else 0xFFF2C36B.toInt(), true))
+        c.addView(txt(
+            if (admin.hasAccess()) "Advanced controls are connected. Startup and component changes will be applied here."
+            else "Connect Shizuku (ADB) or grant root access. You will not be redirected to Android app settings.",
+            12, muted
+        ).apply { setPadding(0, dp(6), 0, dp(10)) })
+        if (!admin.hasAccess()) {
+            c.addView(action("CONNECT SHIZUKU") { admin.connect() })
+            c.addView(txt(
+                "Non-root: install Shizuku, start it with Wireless debugging, then approve Task Manager.",
+                10, muted
+            ).apply { setPadding(0, dp(8), 0, 0) })
+        }
+        body.addView(c)
+    }
+
+    private fun stopSelectedApp(item: AppItem) {
+        if (!admin.hasAccess()) {
+            admin.connect()
+            return
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Stop " + item.name + "?")
+            .setMessage("Force-stop this selected app. Android or the app may start it again later.")
+            .setPositiveButton("STOP") { _, _ ->
+                admin.executeAsync("am force-stop --user 0 " + item.info.packageName) { result ->
+                    Toast.makeText(this, if (result.startsWith("ERROR:")) result else "App stopped", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    private fun renderTweaks() {
+        heading("PERFORMANCE TWEAKS", "Reversible settings with no hidden background cleaner")
+        accessCard()
+        val animations = card()
+        animations.addView(txt("UI ANIMATION PROFILE", 12, accent, true))
+        animations.addView(txt(
+            "Change window and transition animation speed. This makes the interface feel quicker; it does not overclock the CPU.",
+            12, muted
+        ).apply { setPadding(0, dp(7), 0, dp(12)) })
+        animations.addView(action("FAST  ·  0x ANIMATIONS") { applyAnimationProfile("0") })
+        animations.addView(action("BALANCED  ·  0.5x") { applyAnimationProfile("0.5") }.apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+        })
+        animations.addView(action("RESTORE ORIGINAL SETTINGS") { restoreAnimationProfile() }.apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+        })
+        body.addView(animations)
+
+        val ram = card()
+        ram.addView(txt("RAM MANAGEMENT", 12, accent, true))
+        ram.addView(txt(
+            "Android uses unused RAM as cache and frees it when apps need it. Emptying all RAM repeatedly can slow the phone. Use Apps → STOP to close only an app you select.",
+            12, muted
+        ).apply { setPadding(0, dp(7), 0, 0) })
+        body.addView(ram)
+
+        val guard = card()
+        guard.addView(txt("SAFE DEFAULTS", 11, 0xFFF2C36B.toInt(), true))
+        guard.addView(txt(
+            "Unknown system services, kernel memory values, telephony and core Android processes are not bulk-disabled. That can break calls, notifications or boot.",
+            12, muted
+        ).apply { setPadding(0, dp(7), 0, 0) })
+        body.addView(guard)
+    }
+
+    private val animationKeys = listOf(
+        "window_animation_scale",
+        "transition_animation_scale",
+        "animator_duration_scale"
+    )
+
+    private fun applyAnimationProfile(scale: String) {
+        if (!admin.hasAccess()) {
+            admin.connect()
+            return
+        }
+        Thread {
+            val prefs = getSharedPreferences("animation_backup", MODE_PRIVATE)
+            val editor = prefs.edit()
+            animationKeys.forEach { key ->
+                if (!prefs.contains(key)) {
+                    val current = admin.execute("settings get global " + key).trim()
+                    val valid = current.matches(Regex("[0-9]+(\\.[0-9]+)?"))
+                    editor.putString(key, if (valid) current else "1")
+                }
+            }
+            editor.apply()
+            var failure: String? = null
+            animationKeys.forEach { key ->
+                val result = admin.execute("settings put global " + key + " " + scale)
+                if (result.startsWith("ERROR:")) failure = result
+            }
+            runOnUiThread {
+                Toast.makeText(this, failure ?: "Animation profile applied", Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+
+    private fun restoreAnimationProfile() {
+        if (!admin.hasAccess()) {
+            admin.connect()
+            return
+        }
+        Thread {
+            val prefs = getSharedPreferences("animation_backup", MODE_PRIVATE)
+            var failure: String? = null
+            animationKeys.forEach { key ->
+                val saved = prefs.getString(key, "1") ?: "1"
+                val safe = if (saved.matches(Regex("[0-9]+(\\.[0-9]+)?"))) saved else "1"
+                val result = admin.execute("settings put global " + key + " " + safe)
+                if (result.startsWith("ERROR:")) failure = result
+            }
+            runOnUiThread {
+                Toast.makeText(this, failure ?: "Original animation settings restored", Toast.LENGTH_LONG).show()
+                if (failure == null) prefs.edit().clear().apply()
+            }
+        }.start()
+    }
+
+    private fun renderServices() {
+        heading("APP SERVICES", "Advanced service controls for user-installed apps")
+        accessCard()
+        val entries = mutableListOf<Triple<String, android.content.pm.ServiceInfo, String>>()
+        val packages = runCatching {
+            packageManager.getInstalledPackages(PackageManager.GET_SERVICES or PackageManager.MATCH_DISABLED_COMPONENTS)
+        }.getOrDefault(emptyList())
+        packages.forEach { pkg ->
+            val info = pkg.applicationInfo ?: return@forEach
+            if (pkg.packageName == packageName || (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0) return@forEach
+            val appName = runCatching { info.loadLabel(packageManager).toString() }.getOrDefault(pkg.packageName)
+            pkg.services.orEmpty().forEach { service ->
+                if (!service.name.isNullOrBlank()) entries.add(Triple(pkg.packageName, service, appName))
+            }
+        }
+        entries.sortWith(compareBy<Triple<String, android.content.pm.ServiceInfo, String>> { it.third.lowercase(Locale.ROOT) }.thenBy { it.second.name })
+        body.addView(txt(entries.size.toString() + " declared services", 11, muted).apply {
+            setPadding(0, dp(2), 0, dp(10))
+        })
+        val warning = card()
+        warning.addView(txt("ADVANCED · USE WITH CARE", 11, 0xFFF2C36B.toInt(), true))
+        warning.addView(txt(
+            "Disabling a service can break notifications, sync, alarms or app features. System services are excluded. Re-enable a service here if an app stops working.",
+            12, muted
+        ).apply { setPadding(0, dp(6), 0, 0) })
+        body.addView(warning)
+
+        entries.forEach { entry ->
+            val pkg = entry.first
+            val service = entry.second
+            val appName = entry.third
+            val enabled = componentEnabled(pkg, service.name, service.enabled)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(13), dp(12), dp(10), dp(12))
+                background = shape(panel)
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+            }
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            labels.addView(txt(appName, 13, fg, true))
+            labels.addView(txt(pkg, 10, muted).apply { setPadding(0, dp(4), 0, 0); maxLines = 1 })
+            labels.addView(txt(service.name.substringAfterLast('.'), 10, muted).apply { setPadding(0, dp(3), 0, 0) })
+            row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(Switch(this).apply {
+                isChecked = enabled
+                isEnabled = admin.hasAccess()
+                buttonTintList = ColorStateList.valueOf(accent)
+                setOnCheckedChangeListener { _, checked ->
+                    if (!admin.hasAccess()) {
+                        isChecked = !checked
+                        admin.connect()
+                    } else if (!checked) {
+                        android.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Disable this service?")
+                            .setMessage("This may stop a feature of " + appName + ", including sync or notifications.")
+                            .setPositiveButton("DISABLE") { _, _ ->
+                                changeService(pkg, service.name, false, this)
+                            }
+                            .setNegativeButton("CANCEL") { _, _ -> isChecked = true }
+                            .show()
+                    } else {
+                        changeService(pkg, service.name, true, this)
+                    }
+                }
+            })
+            body.addView(row)
+        }
+    }
+
+    private fun changeService(pkg: String, cls: String, enabled: Boolean, toggle: Switch) {
+        toggle.isEnabled = false
+        val component = pkg + "/" + cls
+        val command = if (enabled) "pm enable --user 0 " + component
+        else "pm disable-user --user 0 " + component
+        admin.executeAsync(command) { result ->
+            if (!result.startsWith("ERROR:")) {
+                Toast.makeText(this, if (enabled) "Service enabled" else "Service disabled", Toast.LENGTH_SHORT).show()
+                render()
+            } else {
+                toggle.isChecked = !enabled
+                toggle.isEnabled = true
+                Toast.makeText(this, result, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private fun checkRoot() {
         Thread {
             val value = runCatching { RustBridge.rootAvailable() }.getOrDefault(false)
             runOnUiThread { rooted = value; if (tab == 2) render() }
         }.start()
-    }
-    private fun explain(pkg: String) {
-        android.app.AlertDialog.Builder(this).setTitle("Root access required")
-            .setMessage("Android does not allow regular apps to change another app's boot receivers. Root access is required.")
-            .setPositiveButton("APP SETTINGS") { _, _ -> openSettings(pkg) }
-            .setNegativeButton("CLOSE", null).show()
     }
     private fun openSettings(pkg: String) {
         runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))) }
