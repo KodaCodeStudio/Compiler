@@ -23,6 +23,19 @@ jobs:
           tar -xf 'MiD-client.tar.xz' -C '_src'
           if (!(Test-Path '_src/MiD/src-tauri/Cargo.toml')) { throw 'MiD Tauri source archive is incomplete' }
 
+      - name: Export source for integration review
+        shell: pwsh
+        run: |
+          Compress-Archive -Path '_src/MiD/*' -DestinationPath 'MiD-source-inspect.zip' -Force
+
+      - name: Upload temporary source inspection artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mid-source-inspect
+          path: MiD-source-inspect.zip
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Install stable Rust MSVC target
         uses: dtolnay/rust-toolchain@stable
         with:
