@@ -1,7 +1,6 @@
 import http from "node:http";
 
 const PORT = Number(process.env.PORT || 8080);
-const CF_API = "https://api.curseforge.com/v1";
 const ELY_TOKEN_URL = "https://account.ely.by/api/oauth2/v1/token";
 const ELY_INFO_URL = "https://account.ely.by/api/account/v1/info";
 const RATE_LIMIT = Math.max(10, Math.min(300, Number(process.env.RATE_LIMIT_PER_MINUTE || 60)));
@@ -56,13 +55,6 @@ async function readJson(req) {
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
-function requireCurseForgeKey() {
-  const key = process.env.CURSEFORGE_API_KEY;
-  if (!key || key.trim().length < 40) {
-    throw new Error("CurseForge service is not configured with a valid Core API key.");
-  }
-  return key;
-}
 function requireElyConfig() {
   const clientId = process.env.ELY_BY_CLIENT_ID;
   const clientSecret = process.env.ELY_BY_CLIENT_SECRET;
@@ -71,20 +63,6 @@ function requireElyConfig() {
     throw new Error("Ely.by OAuth is not configured on the secure service.");
   }
   return { clientId, clientSecret, redirectUri };
-}
-
-async function curseForgeJson(path) {
-  const key = requireCurseForgeKey();
-  const response = await fetch(`${CF_API}${path}`, {
-    headers: { "x-api-key": key, "accept": "application/json" },
-    signal: AbortSignal.timeout(25_000),
-  });
-  if (!response.ok) {
-    const code = response.status;
-    if (code === 403 || code === 401) throw new Error("CurseForge rejected the server API key.");
-    throw new Error(`CurseForge request failed (${code}).`);
-  }
-  return response.json();
 }
 
 async function exchangeElyCode(code, redirectUri) {
@@ -155,74 +133,6 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/health") {
       return sendJson(res, 200, { ok: true, service: "MiD secure API" });
     }
-    if (req.method === "GET" && url.pathname === "/api/curseforge/search") {
-      const query = (url.searchParams.get("query") || "").slice(0, 100);
-      const gameVersion = (url.searchParams.get("gameVersion") || "").slice(0, 24);
-      const rawPageSize = Number(url.searchParams.get("pageSize") || 24);
-      const pageSize = Number.isFinite(rawPageSize) ? Math.max(1, Math.min(24, rawPageSize)) : 24;
-      const apiUrl = new URL(`${CF_API}/mods/search`);
-      apiUrl.searchParams.set("gameId", "432");
-      const type = url.searchParams.get("projectType") || "mod";
-      const classId = ({ mod: 6, resourcepack: 12, shader: 6552, modpack: 4471 })[type];
-      if (!classId) return sendError(res, 400, "Unsupported CurseForge content type.");
-      apiUrl.searchParams.set("classId", String(classId));
-      apiUrl.searchParams.set("searchFilter", query);
-      if (gameVersion && gameVersion !== "latest") apiUrl.searchParams.set("gameVersion", gameVersion);
-      apiUrl.searchParams.set("pageSize", String(pageSize));
-      const result = await curseForgeJson("/mods/search" + apiUrl.search);
-      return sendJson(res, 200, {
-        data: (result.data || []).map((item) => ({
-          id: item.id, name: item.name, summary: item.summary || "",
-          downloadCount: item.downloadCount || 0,
-          logo: item.logo ? { url: item.logo.url } : null,
-        })),
-      });
-    }
-
-    const fileListMatch = req.method === "GET" && url.pathname.match(/^\/api\/curseforge\/mods\/(\d+)\/files$/);
-    if (fileListMatch) {
-      const gameVersion = (url.searchParams.get("gameVersion") || "").slice(0, 24);
-      const apiUrl = new URL(`${CF_API}/mods/${fileListMatch[1]}/files`);
-      if (gameVersion && gameVersion !== "latest") apiUrl.searchParams.set("gameVersion", gameVersion);
-      apiUrl.searchParams.set("pageSize", "12");
-      const result = await curseForgeJson(`/mods/${fileListMatch[1]}/files` + apiUrl.search);
-      return sendJson(res, 200, {
-        data: (result.data || []).map((file) => ({
-          id: file.id, fileName: file.fileName || "curseforge-file.jar",
-          releaseType: file.releaseType, isServerPack: file.isServerPack === true,
-          gameVersions: file.gameVersions || [],
-        })),
-      });
-    }
-
-    const fileDownloadMatch = req.method === "GET" && url.pathname.match(/^\/api\/curseforge\/files\/(\d+)\/download$/);
-    if (fileDownloadMatch) {
-      const metadata = await curseForgeJson(`/mods/files/${fileDownloadMatch[1]}`);
-      const downloadUrl = metadata.data?.downloadUrl;
-      if (!downloadUrl) return sendError(res, 404, "CurseForge has no direct download available for this file.");
-      const parsedDownload = new URL(downloadUrl);
-      if (parsedDownload.protocol !== "https:" ||
-          !(parsedDownload.hostname === "forgecdn.net" || parsedDownload.hostname.endsWith(".forgecdn.net"))) {
-        return sendError(res, 502, "CurseForge returned an unsupported download host.");
-      }
-      const file = await fetch(parsedDownload, {
-        redirect: "follow", signal: AbortSignal.timeout(120_000),
-      });
-      if (!file.ok || !file.body) return sendError(res, 502, "CurseForge file download failed.");
-      const name = String(metadata.data?.fileName || "curseforge-file.jar").replace(/[\\/\r\n\0]/g, "_").slice(0, 180);
-      res.writeHead(200, {
-        "content-type": file.headers.get("content-type") || "application/octet-stream",
-        ...(file.headers.get("content-length") ? { "content-length": file.headers.get("content-length") } : {}),
-        "x-mid-filename": name.replace(/[^\w .()_-]/g, "_"),
-        "cache-control": "no-store", "x-content-type-options": "nosniff",
-        "access-control-allow-origin": "*",
-      });
-      for await (const chunk of file.body) {
-        if (!res.write(Buffer.from(chunk))) await new Promise((resolve) => res.once("drain", resolve));
-      }
-      return res.end();
-    }
-
     if (req.method === "POST" && url.pathname === "/api/auth/ely/exchange") {
       const body = await readJson(req);
       const code = String(body.code || "");
