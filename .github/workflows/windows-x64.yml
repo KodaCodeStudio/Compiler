@@ -10,70 +10,60 @@ permissions:
 
 jobs:
   build:
-    name: Build standalone EXE (Windows x64)
+    name: Build standalone MiD EXE (Windows x64)
     runs-on: windows-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Install stable Rust MSVC toolchain
+      - name: Extract MiD source archive
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path '_src' | Out-Null
+          tar -xf 'MiD-client.tar.xz' -C '_src'
+          if (!(Test-Path '_src/MiD/src-tauri/Cargo.toml')) { throw 'MiD Tauri source archive is incomplete' }
+
+      - name: Install stable Rust MSVC target
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
 
-      - name: Inspect and extract source archive
+      - name: Restore Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: _src/MiD/src-tauri -> target
+
+      - name: Install NSIS and Tauri CLI
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path '_src' | Out-Null
-          $archive = (Resolve-Path 'mid-ai-source.zip').Path
-          $entries = @(& tar.exe -tf $archive)
-          if ($LASTEXITCODE -ne 0) { throw 'Source ZIP could not be listed by tar' }
-          Write-Host 'Archive entries:'
-          $entries | Select-Object -First 60 | ForEach-Object { Write-Host $_ }
-          & tar.exe -xf $archive -C '_src'
-          if ($LASTEXITCODE -ne 0) { throw 'Source ZIP extraction failed' }
+          choco install nsis -y --no-progress
+          npm install --global @tauri-apps/cli@^2
+          tauri --version
 
-          $manifests = @(Get-ChildItem -LiteralPath '_src' -Filter 'Cargo.toml' -File -Recurse)
-          if ($manifests.Count -eq 0) { throw 'No Cargo.toml found in the source archive' }
-          $manifest = $manifests | Where-Object { $_.DirectoryName -match 'mid-ai' } | Select-Object -First 1
-          if (!$manifest) { $manifest = $manifests[0] }
-          $projectDir = $manifest.Directory.FullName
-          Write-Host "Selected Rust project: $projectDir"
-
-          $metadataText = & cargo metadata --manifest-path $manifest.FullName --format-version 1 --no-deps
-          if ($LASTEXITCODE -ne 0) { throw 'cargo metadata could not read the project manifest' }
-          $metadata = $metadataText | ConvertFrom-Json
-          $bins = @($metadata.packages | ForEach-Object { $_.targets } | Where-Object { $_.kind -contains 'bin' })
-          if ($bins.Count -eq 0) { throw 'No executable (bin) target found in the Rust project' }
-          $binary = $bins | Where-Object { $_.name -eq 'mid-ai' } | Select-Object -First 1
-          if (!$binary) { $binary = $bins[0] }
-          $exeName = $binary.name + '.exe'
-          "PROJECT_DIR=$projectDir" >> $env:GITHUB_ENV
-          "TARGET_DIR=$($metadata.target_directory)" >> $env:GITHUB_ENV
-          "EXE_NAME=$exeName" >> $env:GITHUB_ENV
-          Write-Host "Executable target: $exeName"
-
-      - name: Compile release executable
+      - name: Build Windows x64 application
         shell: pwsh
-        run: cargo build --release --target x86_64-pc-windows-msvc --manifest-path "$env:PROJECT_DIR/Cargo.toml"
+        working-directory: _src/MiD/src-tauri
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: tauri build --target x86_64-pc-windows-msvc --bundles nsis
 
-      - name: Verify standalone x64 executable
+      - name: Verify and stage standalone EXE
         shell: pwsh
         run: |
-          $exe = Join-Path $env:TARGET_DIR "x86_64-pc-windows-msvc/release/$env:EXE_NAME"
-          if (!(Test-Path $exe)) { throw "Build did not produce $exe" }
+          $exe = '_src/MiD/src-tauri/target/x86_64-pc-windows-msvc/release/mid.exe'
+          if (!(Test-Path $exe)) { throw 'MiD.exe was not produced' }
           $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $exe))
           if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw 'Output is not a valid Windows PE executable' }
-          $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
-          if ([BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) { throw 'Output is not x64 (AMD64)' }
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+          if ([BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) { throw 'MiD.exe is not x64 (AMD64)' }
           New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
-          Copy-Item $exe (Join-Path 'dist' $env:EXE_NAME) -Force
-          Get-Item (Join-Path 'dist' $env:EXE_NAME) | Format-List Name,Length
+          Copy-Item $exe 'dist/MiD.exe' -Force
+          Get-Item 'dist/MiD.exe' | Format-List Name,Length
 
       - name: Upload EXE only
         uses: actions/upload-artifact@v4
         with:
-          name: mid-ai-windows-x64-exe
-          path: dist/*.exe
+          name: mid-windows-x64-exe
+          path: dist/MiD.exe
           if-no-files-found: error
           retention-days: 14
