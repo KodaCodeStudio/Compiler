@@ -54,7 +54,7 @@ class MainActivity : Activity() {
         override fun run() {
             Thread {
                 val cpu = runCatching { RustBridge.cpuPercent() }.getOrDefault(-1f)
-                runOnUiThread { if (tab == 0) dashboard(cpu) }
+                runOnUiThread { if (tab == 0) { body.removeAllViews(); dashboard(cpu) } }
             }.start()
             handler.postDelayed(this, 5000)
         }
@@ -273,7 +273,7 @@ class MainActivity : Activity() {
     private fun checkRoot() {
         Thread {
             val value = runCatching { RustBridge.rootAvailable() }.getOrDefault(false)
-            runOnUiThread { rooted = value; if (tab == 2) startup() }
+            runOnUiThread { rooted = value; if (tab == 2) render() }
         }.start()
     }
     private fun explain(pkg: String) {
