@@ -38,16 +38,26 @@ jobs:
       - name: Verify and stage Windows x64 EXE
         shell: pwsh
         run: |
-          $exe = Get-ChildItem -LiteralPath 'release' -Filter '*.exe' -File | Sort-Object Name | Select-Object -First 1
-          if ($null -eq $exe) { throw 'Awaz portable EXE was not produced.' }
-          $bytes = [System.IO.File]::ReadAllBytes($exe.FullName)
-          if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw 'Output is not a valid Windows PE executable.' }
-          $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
-          if ($peOffset -lt 64 -or $peOffset + 6 -ge $bytes.Length) { throw 'Invalid PE header offset.' }
-          if ($bytes[$peOffset] -ne 0x50 -or $bytes[$peOffset + 1] -ne 0x45) { throw 'Missing PE signature.' }
-          if ([BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) { throw 'Output is not Windows x64 (AMD64).' }
+          $app = 'release/win-unpacked/Awaz.exe'
+          if (!(Test-Path $app)) { throw 'Packaged Awaz application is missing.' }
+          $appBytes = [System.IO.File]::ReadAllBytes((Resolve-Path $app))
+          if ($appBytes.Length -lt 256 -or $appBytes[0] -ne 0x4D -or $appBytes[1] -ne 0x5A) { throw 'Packaged application is not a valid Windows executable.' }
+          $appOffset = [BitConverter]::ToInt32($appBytes, 0x3c)
+          if ($appOffset -lt 64 -or $appOffset + 6 -ge $appBytes.Length) { throw 'Invalid packaged application PE header.' }
+          if ($appBytes[$appOffset] -ne 0x50 -or $appBytes[$appOffset + 1] -ne 0x45) { throw 'Missing packaged application PE signature.' }
+          if ([BitConverter]::ToUInt16($appBytes, $appOffset + 4) -ne 0x8664) { throw 'Packaged Awaz application is not Windows x64 (AMD64).' }
+
+          $portable = Get-ChildItem -LiteralPath 'release' -Filter '*.exe' -File | Sort-Object Name | Select-Object -First 1
+          if ($null -eq $portable) { throw 'Awaz portable EXE was not produced.' }
+          $portableBytes = [System.IO.File]::ReadAllBytes($portable.FullName)
+          if ($portableBytes.Length -lt 256 -or $portableBytes[0] -ne 0x4D -or $portableBytes[1] -ne 0x5A) { throw 'Portable output is not a valid Windows executable.' }
+          $portableOffset = [BitConverter]::ToInt32($portableBytes, 0x3c)
+          if ($portableOffset -lt 64 -or $portableOffset + 6 -ge $portableBytes.Length) { throw 'Invalid portable launcher PE header.' }
+          if ($portableBytes[$portableOffset] -ne 0x50 -or $portableBytes[$portableOffset + 1] -ne 0x45) { throw 'Missing portable launcher PE signature.' }
+
           New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
-          Copy-Item -LiteralPath $exe.FullName -Destination 'dist/Awaz-Windows-x64.exe' -Force
+          Copy-Item -LiteralPath $portable.FullName -Destination 'dist/Awaz-Windows-x64.exe' -Force
+          Write-Host 'Awaz application architecture verified: AMD64. Portable launcher verified as a Windows PE executable.'
           Get-Item 'dist/Awaz-Windows-x64.exe' | Format-List Name,Length
           Get-FileHash -LiteralPath 'dist/Awaz-Windows-x64.exe' -Algorithm SHA256
 
