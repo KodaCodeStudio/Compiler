@@ -4,7 +4,7 @@ Unicode true
 !define VER "0.1.0"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP}"
 Name "${APP}"
-OutFile "dist\MiD-Browser-Setup.exe"
+OutFile "..\dist\MiD-Browser-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\${APP}"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -18,7 +18,10 @@ SetCompressor /SOLID lzma
 
 Section
   SetOutPath "$INSTDIR"
-  File /oname=mid-browser.exe "dist\MiD-Browser.exe"
+  File /oname=mid-browser.exe "..\dist\MiD-Browser.exe"
+  File /oname=MicrosoftEdgeWebView2Setup.exe "..\dist\MicrosoftEdgeWebView2Setup.exe"
+  ExecWait '"$INSTDIR\MicrosoftEdgeWebView2Setup.exe" /silent /install'
+  Delete "$INSTDIR\MicrosoftEdgeWebView2Setup.exe"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\mid-browser.exe"
   CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\mid-browser.exe"
