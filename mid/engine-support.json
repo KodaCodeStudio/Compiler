@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "default_backend": "rust-horizon",
+  "routing_policy": "exact-tested-match-only",
+  "backends": [
+    {
+      "id": "rust-horizon",
+      "runtime": "native-rust-vulkan",
+      "state": "integrated",
+      "validated_game_target": ["26.3"],
+      "mod_formats": [".hmod", "supported-native-horizon-mods"]
+    },
+    {
+      "id": "java-compat",
+      "runtime": "android-java-compatibility",
+      "state": "not-integrated",
+      "validated_game_target": [],
+      "mod_loaders": ["vanilla", "fabric", "forge", "neoforge", "quilt", "optifine"]
+    }
+  ],
+  "authentication": {
+    "microsoft": "ownership-verified",
+    "offline": "local-singleplayer-and-offline-mode-servers-only"
+  }
+}
