@@ -45,7 +45,7 @@ def make_icon() -> None:
     tw, th = box[2] - box[0], box[3] - box[1]
     draw.text(((size - tw) / 2 - box[0], (size - th) / 2 - box[1] - 12), "M",
               font=font, fill=(229, 255, 250, 255), stroke_width=3, stroke_fill=(65, 220, 204, 255))
-    for folder, dimension in (("mipmap-mdpi", 48), ("mipmap-xxhdpi", 128), ("mipmap-xxxhdpi", 256)):
+    for folder, dimension in (("48x48", 48), ("128x128", 128), ("256x256", 256)):
         out = ROOT / "packaging" / "icons" / "hicolor" / folder / "apps" / "mid.png"
         out.parent.mkdir(parents=True, exist_ok=True)
         base.resize((dimension, dimension), Image.Resampling.LANCZOS).save(out, format="PNG", optimize=True)
