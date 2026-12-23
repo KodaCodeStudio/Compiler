@@ -4,7 +4,7 @@
 Unicode true
 Name "MiD Browser"
 Caption "MiD Browser Setup"
-OutFile "dist\MiD-Browser-Setup.exe"
+OutFile "..\dist\MiD-Browser-Setup.exe"
 InstallDir "$PROGRAMFILES64\MiD Browser"
 InstallDirRegKey HKLM "Software\MiD Browser" "InstallLocation"
 RequestExecutionLevel admin
@@ -37,7 +37,7 @@ Section "Install MiD Browser"
   ; Wry uses Microsoft Edge WebView2. The bundled bootstrapper installs it
   ; silently when it is missing, and automatically selects the OS architecture.
   SetOutPath "$PLUGINSDIR"
-  File "dist\MicrosoftEdgeWebView2Setup.exe"
+  File "..\dist\MicrosoftEdgeWebView2Setup.exe"
   ExecWait '"$PLUGINSDIR\MicrosoftEdgeWebView2Setup.exe" /silent /install' $0
   ${If} $0 != 0
   ${AndIf} $0 != 3010
@@ -46,7 +46,7 @@ Section "Install MiD Browser"
   ${EndIf}
 
   SetOutPath "$INSTDIR"
-  File "dist\MiD-Browser.exe"
+  File "..\dist\MiD-Browser.exe"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
   CreateDirectory "$SMPROGRAMS\MiD Browser"
