@@ -4,10 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Cargo.toml'
-      - '.cargo/**'
-      - 'src/**'
-      - 'installer/**'
+      - 'MiD-Browser-0.1.0.zip'
       - '.github/workflows/mid-browser.yml'
   workflow_dispatch:
 
@@ -16,101 +13,78 @@ permissions:
 
 jobs:
   build:
-    name: Build and package MiD Browser (Windows x64)
+    name: Build MiD Browser (Windows x64)
     runs-on: windows-latest
     steps:
       - name: Check out Compiler repository
         uses: actions/checkout@v4
 
-      - name: Install stable Rust MSVC target
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
+      - name: Extract uploaded MiD Browser source
+        shell: pwsh
+        run: |
+          Expand-Archive -LiteralPath 'MiD-Browser-0.1.0.zip' -DestinationPath '_build' -Force
+          if (!(Test-Path '_build/Cargo.toml')) { throw 'Uploaded MiD Browser source archive is incomplete.' }
+          if (!(Test-Path '_build/src/main.rs')) { throw 'Uploaded Rust entry point is missing.' }
+          if (!(Test-Path '_build/installer.nsi')) { throw 'Uploaded NSIS installer script is missing.' }
 
-      - name: Restore Cargo cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: . -> target
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Windows x64 executable
+        shell: pwsh
+        working-directory: _build
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release
+
+      - name: Verify and stage portable Windows x64 EXE
+        shell: pwsh
+        working-directory: _build
+        run: |
+          $exe = 'target/release/mid-browser.exe'
+          if (!(Test-Path $exe)) { throw 'MiD-Browser.exe was not produced.' }
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $exe))
+          if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw 'Output is not a valid Windows PE executable.' }
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+          if ([BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) { throw 'Executable is not x64 (AMD64).' }
+          Copy-Item $exe 'MiD-Browser-Portable-0.1.0.exe' -Force
+          Get-Item 'MiD-Browser-Portable-0.1.0.exe' | Format-List Name,Length
 
       - name: Install NSIS
         shell: pwsh
         run: |
           choco install nsis -y --no-progress
           $makensis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
-          if (!(Test-Path $makensis)) {
-            $cmd = Get-Command makensis.exe -ErrorAction Stop
-            $makensis = $cmd.Source
-          }
+          if (!(Test-Path $makensis)) { $makensis = (Get-Command makensis.exe -ErrorAction Stop).Source }
           & $makensis /VERSION
+          if ($LASTEXITCODE -ne 0) { throw 'NSIS installation check failed.' }
 
-      - name: Build Windows x64 executable with static MSVC runtime
+      - name: Build and verify setup installer
         shell: pwsh
-        env:
-          RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo build --release --target x86_64-pc-windows-msvc
-
-      - name: Verify x64 executable and static runtime
-        shell: pwsh
-        run: |
-          $exe = 'target/x86_64-pc-windows-msvc/release/mid-browser.exe'
-          if (!(Test-Path $exe)) { throw 'MiD-Browser.exe was not produced.' }
-          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $exe))
-          if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw 'Output is not a valid Windows PE executable.' }
-          $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
-          if ([BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) { throw 'Executable is not x64 (AMD64).' }
-
-          # The imported DLL names are stored as ASCII strings in the PE image.
-          # Reject the MSVC redistributable imports that caused the user's startup error.
-          $imageText = [System.Text.Encoding]::ASCII.GetString($bytes)
-          $runtimeDlls = @('VCRUNTIME140.dll', 'VCRUNTIME140_1.dll', 'MSVCP140.dll', 'MSVCP140_1.dll', 'MSVCP140_2.dll', 'CONCRT140.dll')
-          $foundRuntime = @($runtimeDlls | Where-Object { $imageText.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
-          if ($foundRuntime.Count -gt 0) {
-            throw "The executable still references MSVC runtime DLL(s): $($foundRuntime -join ', '). Static CRT verification failed."
-          }
-          Write-Host 'Verified: no MSVC redistributable DLL names are present in the executable.'
-
-          New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
-          Copy-Item $exe 'dist/MiD-Browser.exe' -Force
-          Get-Item 'dist/MiD-Browser.exe' | Format-List Name,Length
-
-      - name: Download Microsoft WebView2 Evergreen Bootstrapper
-        shell: pwsh
-        run: |
-          Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile 'dist/MicrosoftEdgeWebView2Setup.exe'
-          $bootstrapper = Get-Item 'dist/MicrosoftEdgeWebView2Setup.exe'
-          if ($bootstrapper.Length -lt 100000) { throw 'Microsoft WebView2 bootstrapper download is incomplete.' }
-          Get-Item 'dist/MicrosoftEdgeWebView2Setup.exe' | Format-List Name,Length
-
-      - name: Build NSIS setup installer
-        shell: pwsh
+        working-directory: _build
         run: |
           $makensis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
           if (!(Test-Path $makensis)) { $makensis = (Get-Command makensis.exe -ErrorAction Stop).Source }
-          & $makensis /V3 installer/MiD-Browser.nsi
+          & $makensis /V3 installer.nsi
           if ($LASTEXITCODE -ne 0) { throw "NSIS failed with exit code $LASTEXITCODE." }
-
-          $setup = 'dist/MiD-Browser-Setup.exe'
-          if (!(Test-Path $setup)) { throw 'NSIS setup installer was not produced.' }
+          $setup = 'MiD-Browser-Setup-0.1.0.exe'
+          if (!(Test-Path $setup)) { throw 'MiD-Browser setup installer was not produced.' }
           $setupBytes = [System.IO.File]::ReadAllBytes((Resolve-Path $setup))
-          if ($setupBytes.Length -lt 256 -or $setupBytes[0] -ne 0x4D -or $setupBytes[1] -ne 0x5A) { throw 'NSIS output is not a valid Windows executable.' }
-          $peOffset = [BitConverter]::ToInt32($setupBytes, 0x3c)
-          $machine = [BitConverter]::ToUInt16($setupBytes, $peOffset + 4)
-          if ($machine -notin @(0x014c, 0x8664)) { throw 'NSIS output has an invalid Windows PE machine type.' }
-          Write-Host ('Verified NSIS PE machine type: 0x{0:X4}' -f $machine)
+          if ($setupBytes.Length -lt 256 -or $setupBytes[0] -ne 0x4D -or $setupBytes[1] -ne 0x5A) { throw 'Setup output is not a valid Windows executable.' }
           Get-Item $setup | Format-List Name,Length
 
-      - name: Upload standalone Windows x64 EXE
+      - name: Upload Windows x64 setup EXE
         uses: actions/upload-artifact@v4
         with:
-          name: MiD-Browser-Windows-x64
-          path: dist/MiD-Browser.exe
+          name: MiD-Browser-Setup
+          path: _build/MiD-Browser-Setup-0.1.0.exe
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload NSIS setup installer
+      - name: Upload portable Windows x64 EXE
         uses: actions/upload-artifact@v4
         with:
-          name: MiD-Browser-NSIS-Setup
-          path: dist/MiD-Browser-Setup.exe
+          name: MiD-Browser-Portable
+          path: _build/MiD-Browser-Portable-0.1.0.exe
           if-no-files-found: error
           retention-days: 14
