@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'MiD-Browser-0.1.0.zip'
+      - 'payload/**'
       - '.github/workflows/mid-browser.yml'
   workflow_dispatch:
 
@@ -19,13 +19,23 @@ jobs:
       - name: Check out Compiler repository
         uses: actions/checkout@v4
 
-      - name: Extract uploaded MiD Browser source
+      - name: Reassemble and verify uploaded source archive
         shell: pwsh
         run: |
+          $parts = @(Get-ChildItem -LiteralPath 'payload' -Filter 'part*.b64' | Sort-Object Name)
+          if ($parts.Count -ne 19) { throw "Expected 19 archive chunks; found $($parts.Count)." }
+          $base64 = ($parts | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName).Trim() }) -join ''
+          if ($base64.Length -ne 37684) { throw "Base64 length mismatch: $($base64.Length)." }
+          $zipBytes = [Convert]::FromBase64String($base64)
+          if ($zipBytes.Length -ne 28261) { throw "ZIP size mismatch: $($zipBytes.Length)." }
+          [System.IO.File]::WriteAllBytes('MiD-Browser-0.1.0.zip', $zipBytes)
+          $actualHash = (Get-FileHash -LiteralPath 'MiD-Browser-0.1.0.zip' -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualHash -ne 'd3ab0f3407410b67fcbe812da38ac192e1754ea4695aae694a32389abbb83816') { throw "ZIP SHA-256 mismatch: $actualHash." }
           Expand-Archive -LiteralPath 'MiD-Browser-0.1.0.zip' -DestinationPath '_build' -Force
-          if (!(Test-Path '_build/Cargo.toml')) { throw 'Uploaded MiD Browser source archive is incomplete.' }
+          if (!(Test-Path '_build/Cargo.toml')) { throw 'Uploaded MiD Browser Cargo.toml is missing.' }
           if (!(Test-Path '_build/src/main.rs')) { throw 'Uploaded Rust entry point is missing.' }
           if (!(Test-Path '_build/installer.nsi')) { throw 'Uploaded NSIS installer script is missing.' }
+          Write-Host 'Source ZIP hash and extracted project structure verified.'
 
       - name: Install stable Rust toolchain
         uses: dtolnay/rust-toolchain@stable
