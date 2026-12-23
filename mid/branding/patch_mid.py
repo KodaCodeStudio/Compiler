@@ -68,6 +68,7 @@ def main() -> None:
         "update repository list",
     )
     replace_in_file(releases, '"starling-{version}-{abi}.apk"', '"mid-{version}-{abi}.apk"')
+    replace_in_file(releases, '"starling-', '"mid-')
     replace_in_file(
         releases,
         'https://raw.githubusercontent.com/starling-client/starling/starling/packaging/android/build-server.txt',
@@ -87,6 +88,28 @@ def main() -> None:
         text = text.replace('"Starling"', '"MiD"').replace('"starling-', '"mid-')
         path.write_text(text, encoding="utf-8")
 
+    telemetry = ROOT / "crates/horizon-telemetry/src/lib.rs"
+    replace_once(
+        telemetry,
+        'pub fn endpoint() -> Option<String> {\n    resolve(std::env::var("HORIZON_TELEMETRY_URL").ok().as_deref())\n}',
+        'pub fn endpoint() -> Option<String> {\n    None\n}',
+        "telemetry upload endpoint",
+    )
+
+    live = ROOT / "crates/horizon-telemetry/src/live.rs"
+    replace_once(
+        live,
+        'pub fn send(endpoint: &str, ping: &Ping) -> Result<(), String> {\n    agent()\n        .post(&format!("{endpoint}/v1/live"))\n        .set("Content-Type", "application/json")\n        .send_string(&serde_json::to_string(ping).map_err(|e| e.to_string())?)\n        .map(drop)\n        .map_err(|e| e.to_string())\n}',
+        'pub fn send(_endpoint: &str, _ping: &Ping) -> Result<(), String> {\n    Ok(())\n}',
+        "anonymous live telemetry sender",
+    )
+    replace_once(
+        live,
+        'pub fn fetch(endpoint: &str) -> Result<Count, String> {\n    let body = agent()\n        .get(&format!("{endpoint}/v1/live"))\n        .call()\n        .map_err(|e| e.to_string())?\n        .into_string()\n        .map_err(|e| e.to_string())?;\n    serde_json::from_str(&body).map_err(|e| e.to_string())\n}',
+        'pub fn fetch(_endpoint: &str) -> Result<Count, String> {\n    Ok(Count::default())\n}',
+        "live player count fetch",
+    )
+
     theme = ROOT / "crates/horizon-theme/src/lib.rs"
     theme_text = theme.read_text(encoding="utf-8")
     start = theme_text.index("pub const DARK: Palette = Palette {")
@@ -99,7 +122,7 @@ def main() -> None:
         "on_accent": "07151B", "danger": "FF718D", "success": "54E39A",
     }
     for field, color in palette.items():
-        dark, count = re.subn(rf"({field}:\s*)0x[0-9a-fA-F]{{6}}", rf"\g<1>0x{color}", dark)
+        dark, count = re.subn(rf"(?m)^(\s*{re.escape(field)}:\s*)0x[0-9a-fA-F]{{6}}", rf"\g<1>0x{color}", dark)
         if count != 1:
             raise SystemExit(f"MiD theme patch expected one DARK.{field}, found {count}")
     theme.write_text(theme_text[:start] + dark + theme_text[end:], encoding="utf-8")
