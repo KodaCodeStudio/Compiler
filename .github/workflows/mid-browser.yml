@@ -1,0 +1,49 @@
+name: MiD Browser Windows x64
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Cargo.toml'
+      - 'src/**'
+      - '.github/workflows/mid-browser.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build MiD Browser (Windows x64)
+    runs-on: windows-latest
+    steps:
+      - name: Check out Compiler repository
+        uses: actions/checkout@v4
+      - name: Install stable Rust MSVC target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Restore Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+      - name: Build Windows x64 executable
+        run: cargo build --release --target x86_64-pc-windows-msvc
+      - name: Verify and stage Windows x64 EXE
+        shell: pwsh
+        run: |
+          $exe = 'target/x86_64-pc-windows-msvc/release/mid-browser.exe'
+          if (!(Test-Path $exe)) { throw 'MiD-Browser.exe was not produced.' }
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $exe))
+          if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw 'Output is not a valid Windows PE executable.' }
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+          if ([BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) { throw 'Executable is not x64 (AMD64).' }
+          New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
+          Copy-Item $exe 'dist/MiD-Browser.exe' -Force
+          Get-Item 'dist/MiD-Browser.exe' | Format-List Name,Length
+      - name: Upload Windows x64 EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiD-Browser-Windows-x64
+          path: dist/MiD-Browser.exe
+          if-no-files-found: error
+          retention-days: 14

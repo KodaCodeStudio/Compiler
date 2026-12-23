@@ -1,15 +1,6 @@
 name: Android APK
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'app/**'
-      - 'native/**'
-      - '*.gradle.kts'
-      - 'gradle.properties'
-      - '.github/workflows/android-apk.yml'
-      - 'README.md'
   workflow_dispatch:
 
 permissions:
