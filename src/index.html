@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Awaz</title><style>
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+body{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(70% 50% at 50% 0,#2a2466,transparent),#0c0a1f;color:#eeecff;font:16px/1.5 ui-rounded,"Segoe UI",system-ui,sans-serif}
+main{width:min(680px,100%);display:grid;gap:16px}
+header,.row,#out{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+h1{font-size:1.8rem;text-shadow:0 0 24px #8f7bff}
+button,select,a{font:inherit;color:inherit;background:#1b1740;border:1px solid #393170;border-radius:12px;padding:10px 16px;cursor:pointer;text-decoration:none;transition:.2s}
+button:hover,a:hover{border-color:#8f7bff}:focus-visible{outline:2px solid #5ef2d6;outline-offset:2px}
+button:disabled{opacity:.5}small{opacity:.6;margin-left:6px}
+[aria-pressed=true]{border-color:#5ef2d6;box-shadow:0 0 22px #5ef2d650}
+textarea{width:100%;height:220px;resize:vertical;padding:20px;border-radius:20px;border:1px solid #393170;background:#130f30cc;color:inherit;font:1.1rem/1.6 inherit;font-family:inherit;transition:.2s}
+textarea:focus{outline:0;border-color:#8f7bff;box-shadow:0 0 36px #8f7bff45}
+#go{margin-left:auto;border:0;padding:12px 32px;font-weight:700;color:#0c0a1f;background:linear-gradient(90deg,#5ef2d6,#b18cff);box-shadow:0 0 28px #8f7bff70}
+canvas{width:100%;height:90px}input{accent-color:#8f7bff}audio{flex:1;min-width:220px}#status{min-height:1.5em;text-align:center;opacity:.7}
+</style></head><body><main>
+<header><h1>Awaz</h1><button id="off">Save offline</button></header>
+<div class="row"><button data-mode="tiny">Fast</button><button data-mode="hd">HD<small>4 GB+ RAM</small></button></div>
+<textarea placeholder="Type in English" aria-label="Text"></textarea>
+<div class="row"><select id="voice" aria-label="Voice"></select><input id="speed" type="range" min="0.7" max="1.4" step="0.1" value="1" aria-label="Speed"><button id="go">Speak</button></div>
+<canvas></canvas>
+<div id="out" hidden><audio controls></audio><a id="dl" download="awaz.wav">Download</a></div>
+<p id="status" role="status"></p>
+</main><script type="module" src="app.js"></script></body></html>

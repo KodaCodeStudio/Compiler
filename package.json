@@ -1,0 +1,5 @@
+{"name":"awaz","version":"1.0.0","description":"Local TTS workspace","author":"You","main":"electron.cjs",
+"scripts":{"build":"node build.mjs","start":"npm run build && electron .","dist":"electron-builder --publish never"},
+"dependencies":{},
+"devDependencies":{"electron":"^33.0.0","electron-builder":"^25.0.0","esbuild":"^0.24.0","kokoro-js":"1.2.1","onnxruntime-web":"1.20.1"},
+"build":{"directories":{"output":"release"},"appId":"app.awaz.tts","productName":"Awaz","files":["electron.cjs","dist/**"],"win":{"target":"portable"},"linux":{"target":"AppImage"},"mac":{"target":"dmg","identity":null}}}
