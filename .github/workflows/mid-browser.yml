@@ -1,10 +1,13 @@
 name: MiD Browser Windows x64
+
 on:
   push:
     branches: [main]
     paths:
       - 'Cargo.toml'
+      - '.cargo/**'
       - 'src/**'
+      - 'installer/**'
       - '.github/workflows/mid-browser.yml'
   workflow_dispatch:
 
@@ -13,22 +16,40 @@ permissions:
 
 jobs:
   build:
-    name: Build MiD Browser (Windows x64)
+    name: Build and package MiD Browser (Windows x64)
     runs-on: windows-latest
     steps:
       - name: Check out Compiler repository
         uses: actions/checkout@v4
+
       - name: Install stable Rust MSVC target
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
+
       - name: Restore Cargo cache
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: . -> target
-      - name: Build Windows x64 executable
+
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          $makensis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+          if (!(Test-Path $makensis)) {
+            $cmd = Get-Command makensis.exe -ErrorAction Stop
+            $makensis = $cmd.Source
+          }
+          & $makensis /VERSION
+
+      - name: Build Windows x64 executable with static MSVC runtime
+        shell: pwsh
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
         run: cargo build --release --target x86_64-pc-windows-msvc
-      - name: Verify and stage Windows x64 EXE
+
+      - name: Verify x64 executable and static runtime
         shell: pwsh
         run: |
           $exe = 'target/x86_64-pc-windows-msvc/release/mid-browser.exe'
@@ -37,13 +58,61 @@ jobs:
           if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw 'Output is not a valid Windows PE executable.' }
           $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
           if ([BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) { throw 'Executable is not x64 (AMD64).' }
+
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (!(Test-Path $vswhere)) { throw 'Visual Studio vswhere.exe was not found; cannot verify runtime dependencies.' }
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw 'Visual C++ build tools were not found.' }
+          $dumpbin = Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC') -Filter dumpbin.exe -Recurse |
+            Where-Object { $_.FullName -match 'Hostx64\x64\dumpbin.exe$' } |
+            Select-Object -First 1
+          if (!$dumpbin) { throw 'dumpbin.exe was not found.' }
+          $dependencies = (& $dumpbin.FullName /DEPENDENTS $exe 2>&1 | Out-String)
+          Write-Host $dependencies
+          if ($dependencies -match '(?im)^\s*(VCRUNTIME140(_1)?|MSVCP140)\.dll\s*$') {
+            throw 'The executable still imports the MSVC runtime DLL. Static CRT verification failed.'
+          }
+
           New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
           Copy-Item $exe 'dist/MiD-Browser.exe' -Force
           Get-Item 'dist/MiD-Browser.exe' | Format-List Name,Length
-      - name: Upload Windows x64 EXE
+
+      - name: Download Microsoft WebView2 Evergreen Bootstrapper
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile 'dist/MicrosoftEdgeWebView2Setup.exe'
+          $bootstrapper = Get-Item 'dist/MicrosoftEdgeWebView2Setup.exe'
+          if ($bootstrapper.Length -lt 100000) { throw 'Microsoft WebView2 bootstrapper download is incomplete.' }
+          Get-Item 'dist/MicrosoftEdgeWebView2Setup.exe' | Format-List Name,Length
+
+      - name: Build NSIS setup installer
+        shell: pwsh
+        run: |
+          $makensis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+          if (!(Test-Path $makensis)) { $makensis = (Get-Command makensis.exe -ErrorAction Stop).Source }
+          & $makensis /V3 installer/MiD-Browser.nsi
+          if ($LASTEXITCODE -ne 0) { throw "NSIS failed with exit code $LASTEXITCODE." }
+
+          $setup = 'dist/MiD-Browser-Setup.exe'
+          if (!(Test-Path $setup)) { throw 'NSIS setup installer was not produced.' }
+          $setupBytes = [System.IO.File]::ReadAllBytes((Resolve-Path $setup))
+          if ($setupBytes.Length -lt 256 -or $setupBytes[0] -ne 0x4D -or $setupBytes[1] -ne 0x5A) { throw 'NSIS output is not a valid Windows executable.' }
+          $peOffset = [BitConverter]::ToInt32($setupBytes, 0x3c)
+          if ([BitConverter]::ToUInt16($setupBytes, $peOffset + 4) -ne 0x8664) { throw 'NSIS setup is not x64 (AMD64).' }
+          Get-Item $setup | Format-List Name,Length
+
+      - name: Upload standalone Windows x64 EXE
         uses: actions/upload-artifact@v4
         with:
           name: MiD-Browser-Windows-x64
           path: dist/MiD-Browser.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload NSIS setup installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiD-Browser-NSIS-Setup
+          path: dist/MiD-Browser-Setup.exe
           if-no-files-found: error
           retention-days: 14
