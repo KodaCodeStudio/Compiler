@@ -59,19 +59,15 @@ jobs:
           $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
           if ([BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) { throw 'Executable is not x64 (AMD64).' }
 
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-          if (!(Test-Path $vswhere)) { throw 'Visual Studio vswhere.exe was not found; cannot verify runtime dependencies.' }
-          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (!$vs) { throw 'Visual C++ build tools were not found.' }
-          $dumpbin = Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC') -Filter dumpbin.exe -Recurse |
-            Where-Object { $_.FullName -match 'Hostx64\x64\dumpbin.exe$' } |
-            Select-Object -First 1
-          if (!$dumpbin) { throw 'dumpbin.exe was not found.' }
-          $dependencies = (& $dumpbin.FullName /DEPENDENTS $exe 2>&1 | Out-String)
-          Write-Host $dependencies
-          if ($dependencies -match '(?im)^\s*(VCRUNTIME140(_1)?|MSVCP140)\.dll\s*$') {
-            throw 'The executable still imports the MSVC runtime DLL. Static CRT verification failed.'
+          # The imported DLL names are stored as ASCII strings in the PE image.
+          # Reject the MSVC redistributable imports that caused the user's startup error.
+          $imageText = [System.Text.Encoding]::ASCII.GetString($bytes)
+          $runtimeDlls = @('VCRUNTIME140.dll', 'VCRUNTIME140_1.dll', 'MSVCP140.dll', 'MSVCP140_1.dll', 'MSVCP140_2.dll', 'CONCRT140.dll')
+          $foundRuntime = @($runtimeDlls | Where-Object { $imageText.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+          if ($foundRuntime.Count -gt 0) {
+            throw "The executable still references MSVC runtime DLL(s): $($foundRuntime -join ', '). Static CRT verification failed."
           }
+          Write-Host 'Verified: no MSVC redistributable DLL names are present in the executable.'
 
           New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
           Copy-Item $exe 'dist/MiD-Browser.exe' -Force
@@ -98,7 +94,9 @@ jobs:
           $setupBytes = [System.IO.File]::ReadAllBytes((Resolve-Path $setup))
           if ($setupBytes.Length -lt 256 -or $setupBytes[0] -ne 0x4D -or $setupBytes[1] -ne 0x5A) { throw 'NSIS output is not a valid Windows executable.' }
           $peOffset = [BitConverter]::ToInt32($setupBytes, 0x3c)
-          if ([BitConverter]::ToUInt16($setupBytes, $peOffset + 4) -ne 0x8664) { throw 'NSIS setup is not x64 (AMD64).' }
+          $machine = [BitConverter]::ToUInt16($setupBytes, $peOffset + 4)
+          if ($machine -notin @(0x014c, 0x8664)) { throw 'NSIS output has an invalid Windows PE machine type.' }
+          Write-Host ('Verified NSIS PE machine type: 0x{0:X4}' -f $machine)
           Get-Item $setup | Format-List Name,Length
 
       - name: Upload standalone Windows x64 EXE
