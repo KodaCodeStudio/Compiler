@@ -1,0 +1,65 @@
+name: Awaz Windows x64 Build
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Awaz-source.zip'
+      - '.github/workflows/awaz-windows-x64.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Awaz portable EXE (Windows x64)
+    runs-on: windows-latest
+    steps:
+      - name: Check out Compiler repository
+        uses: actions/checkout@v4
+
+      - name: Extract Awaz source archive
+        shell: pwsh
+        run: |
+          if (!(Test-Path 'Awaz-source.zip')) { throw 'Awaz-source.zip is missing.' }
+          Expand-Archive -LiteralPath 'Awaz-source.zip' -DestinationPath '_awaz' -Force
+          if (!(Test-Path '_awaz/package.json') -or !(Test-Path '_awaz/electron.cjs')) { throw 'Awaz source archive is incomplete.' }
+          Copy-Item -Path '_awaz/*' -Destination '.' -Recurse -Force
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build application assets
+        run: npm run build
+
+      - name: Build portable Windows x64 EXE
+        run: npx electron-builder --win portable --x64 --publish never
+
+      - name: Verify and stage Windows x64 EXE
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -LiteralPath 'release' -Filter '*.exe' -File | Sort-Object Name | Select-Object -First 1
+          if ($null -eq $exe) { throw 'Awaz portable EXE was not produced.' }
+          $bytes = [System.IO.File]::ReadAllBytes($exe.FullName)
+          if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw 'Output is not a valid Windows PE executable.' }
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+          if ($peOffset -lt 64 -or $peOffset + 6 -ge $bytes.Length) { throw 'Invalid PE header offset.' }
+          if ($bytes[$peOffset] -ne 0x50 -or $bytes[$peOffset + 1] -ne 0x45) { throw 'Missing PE signature.' }
+          if ([BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) { throw 'Output is not Windows x64 (AMD64).' }
+          New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
+          Copy-Item -LiteralPath $exe.FullName -Destination 'dist/Awaz-Windows-x64.exe' -Force
+          Get-Item 'dist/Awaz-Windows-x64.exe' | Format-List Name,Length
+          Get-FileHash -LiteralPath 'dist/Awaz-Windows-x64.exe' -Algorithm SHA256
+
+      - name: Upload Windows x64 EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Awaz-Windows-x64
+          path: dist/Awaz-Windows-x64.exe
+          if-no-files-found: error
+          retention-days: 14
