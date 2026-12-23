@@ -58,3 +58,5 @@ jobs:
           path: dist/Awaz-Windows-x64.exe
           if-no-files-found: error
           retention-days: 14
+
+# Trigger fresh build for the current Awaz source.
