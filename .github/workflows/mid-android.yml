@@ -137,7 +137,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist/source-notice
-          cp mid/README.md mid/UPSTREAM.md mid/ENGINE_SUPPORT.md mid/engine-support.json mid/upstream.lock dist/source-notice/
+          cp mid/README.md mid/RELEASE_NOTES_0.2.0.md mid/UPSTREAM.md mid/ENGINE_SUPPORT.md mid/engine-support.json mid/upstream.lock dist/source-notice/
           cp upstream/starling/LICENSE dist/source-notice/UPSTREAM-LICENSE
           cp upstream/starling/LICENSES/MIT-Horizon.txt dist/source-notice/
           cp upstream/starling/THIRD_PARTY_NOTICES.md dist/source-notice/
