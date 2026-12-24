@@ -55,7 +55,8 @@
     "shader_pack_sources": [
       "Modrinth",
       "Horizon"
-    ]
+    ],
+    "cross_version_resource_search_default": true
   },
   "performance_defaults": {
     "new_profiles": "super-performance",
