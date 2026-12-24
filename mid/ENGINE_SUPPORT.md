@@ -1,43 +1,47 @@
-# MiD engine and version compatibility
+# MiD 0.2.0 — engine and compatibility matrix
 
-## Backends
+## Game backends
 
-| Backend | What it runs | State |
-|---|---|---|
-| MiD Rust/Vulkan | Native Rust client; exact validated Minecraft game revisions | Integrated: `26.3` |
-| Java compatibility | Vanilla Java Edition plus Java mod loaders | Not integrated |
+| Backend | Runtime | Current state | Launchable game versions |
+|---|---|---|---|
+| MiD Rust/Vulkan | Native Rust client | Integrated | `26.3` |
+| Java compatibility | Android JVM + Java renderer | Not integrated | None |
 
-The Rust client is not a JVM launcher. It does not load arbitrary Java game jars. The all-version Java selector depends on a separately embedded Android Java runtime and rendering backend; it cannot be implemented by displaying version names alone.
+The Rust engine is not a JVM launcher. A dropdown populated from Mojang metadata is not enough to support a version: the corresponding client, libraries, asset pipeline, loader and renderer must be integrated and tested.
 
-## Version list policy
+## Version selector rules
 
-- The currently selectable Rust game target is `26.3`.
-- Other versions may appear in a future metadata browser, but remain non-selectable until a backend for that exact version passes launch tests.
-- The **Other game versions** switch in the content catalog filters resource packs and Java mod projects. It does not change the installed game version.
-- Versions, loaders and mod files must be checked independently; Minecraft game-version compatibility is not the same as data-pack/mod compatibility.
+- Only exact backend/version combinations that pass launch tests may be selectable.
+- MiD 0.2.0's playable version is `26.3` on the Rust backend.
+- The Content Hub's **Other game versions** filter controls mod/resource-pack search only. It does not switch the game's runtime.
+- Metadata for unsupported Java versions may be researched, but should remain visibly unavailable until the Java backend exists.
+- Do not mix mod loader compatibility with vanilla client-version support.
 
-## Community mods
+## Mods and community content
 
-The Mods catalog now combines:
-- MiD's reviewed Horizon/Rust content and native mod registry.
-- Modrinth Java mod projects for the portable 1.21+ data formats.
+The in-game Content Hub combines:
+- Horizon's reviewed Rust-native/content mod registry.
+- Modrinth Java mod projects that the native content-port checker can inspect and convert.
 
-For Modrinth mods, the installer downloads the chosen jar, checks its checksum, reads its contents with the upstream port-checker, and only installs supported data. Blocks, items, recipes, tags, loot and world-generation may port when the checker reports support. Java bytecode, Mixins, performance mods, libraries with no portable content, custom machines/entities and unsupported hooks do not become executable Rust mods. A failed/unsupported check blocks installation. Results display their source and compatibility warning.
+Modrinth jars are downloaded with published checksums, inspected and converted to portable data. The result may include blocks, items, recipes, tags, loot or world-generation when the checker reports support. Java bytecode is never executed. Fabric, Forge, NeoForge and Quilt are recognised as input mod ecosystems for this *data-porting* route, not as Java runtimes installed into MiD. Mixins, performance mods, Java libraries without portable content and code-only features are not runnable through this path.
 
-Resource packs and shader packs remain installable through their supported formats and checksum-verified sources. Modrinth projects made for other Minecraft versions are shown only when **Other game versions** is enabled, and may render incorrectly.
+The Mods shelf defaults to searching community content across supported content versions. Turning **Other game versions** off narrows that search to the integrated game target. Every result's source and compatibility warning should be preserved.
 
-## Performance-first defaults
+Resource packs and shader packs use supported Modrinth/Horizon sources, checksum-verified downloads and install/remove tracking. A pack targeting another game version may still display incorrectly.
 
-New or previously unset MiD profiles start with Super Performance enabled. It caps render distance at 8 and simulation distance at 6, disables clouds, smooth lighting, entity shadows and menu blur, uses the fast graphics preset, and disables game animations. The user can change the profile in MiD settings. This is a mobile-oriented starting point, not a promise of a particular FPS on every device.
+## Performance profile
 
-## Java backend requirements
+New or previously unset launcher profiles start with Super Performance enabled. It caps render distance at 8 and simulation distance at 6, disables clouds, smooth lighting, entity shadows and menu blur, uses the fast graphics preset and disables game animations. The player can change the profile later. It is a safe starting point, not an FPS guarantee.
 
-1. Integrate and pin an Android Java runtime/renderer under a compatible license.
-2. Route each game version to a tested Java runtime and graphics path.
-3. Support and test loader combinations separately: Fabric, Forge, NeoForge, Quilt, OptiFine and others.
-4. Keep version-specific libraries and assets isolated per profile.
-5. Test login, worlds, controls, memory use, GPU compatibility and performance on real devices.
+## Still required for full multi-version Java support
 
-## Authentication and game files
+1. Embed and pin an Android Java runtime and compatible renderer under an appropriate license.
+2. Integrate the official version manifests, per-version libraries/assets, Java launch arguments and native libraries.
+3. Implement isolated installs/profiles and runtime routing.
+4. Integrate loader installers for Fabric, Forge, NeoForge, Quilt and OptiFine individually.
+5. Test account auth, controls, graphics, memory limits, world opening and updates on real devices.
+6. Only then mark each combination selectable.
 
-Minecraft assets are not bundled. Players prepare resources from their own legally obtained copy. Microsoft ownership checks remain enabled for online-mode services. Offline profiles are for local singleplayer and offline-mode servers.
+## Accounts and game files
+
+Minecraft assets are not bundled. Players prepare game resources from their own legally obtained copy. Microsoft ownership verification remains enabled for online-mode services. Local/offline profiles are for local singleplayer and servers configured for offline mode.
