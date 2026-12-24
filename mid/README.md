@@ -1,32 +1,38 @@
-# MiD — Android Minecraft launcher / Rust client
+# MiD 0.2.0 — Android Minecraft launcher / Rust client
 
-MiD is an unofficial Android launcher built around a native Rust/Vulkan Minecraft Java Edition client. It is rebranded for MiD, keeps upstream attribution and license notices, and does not bundle Minecraft assets.
+MiD is an unofficial Android launcher around a native Rust/Vulkan Minecraft Java Edition client. User-facing name, package, icon, update identity, storage folder and theme are branded as MiD. Required upstream notices and internal JNI/package identifiers remain intact so the native Android bridge keeps working.
 
-## Android build
+## Release identity
 
-- App name: MiD
-- Package: `com.kodacodestudio.mid`
-- First validated game target: Minecraft Java Edition `26.3`
-- First validated ABI: `arm64-v8a`
-- Game resources are prepared on-device from the player's own legally obtained Minecraft files.
-- Sign-in uses the upstream ownership-verified Microsoft flow; local/offline profiles are for local play and offline-mode servers only.
+- App: **MiD 0.2.0**
+- Android package: `com.kodacodestudio.mid`
+- Version code: `2`
+- First ABI build target: `arm64-v8a`
+- Current integrated Rust game target: Minecraft Java Edition `26.3`
+- Minimum Android SDK: `26`
+- Game resources are prepared on-device from the player's own legally obtained Minecraft files; no game assets are bundled.
 
-## Included features
+## 0.2.0 changes
 
-- Per-profile worlds and settings, touch controls, controller support, graphics settings and Vulkan rendering.
-- A performance-first profile on first launch: lower render/simulation distance, reduced effects and animations. It can be changed later in MiD's settings.
-- In-game content catalog with Horizon's reviewed Rust-engine mods plus Modrinth Java mods that can be safely ported as supported data. A Java mod's bytecode is **not** executed; jars are checked and unsupported/code-only mods are refused.
-- Modrinth resource packs and shader packs, with version compatibility warnings and install/remove support.
-- Telemetry uploads and live-player count fetching are disabled in the MiD patch.
+- Rebranded launcher identity, app icon, dark aqua palette, system folder name and user-facing diagnostics/update text.
+- Migrates an existing shared `Starling` folder to `MiD` only when the destination does not already exist; legacy `.starling` archives remain readable while `.mid` is registered as the new MiD archive extension.
+- Performance-first defaults for new profiles: Super Performance mode, reduced render/simulation distance, fewer effects and disabled game animations. Players can change settings later.
+- Content Hub includes the reviewed Horizon/Rust registry and Modrinth's Java mod projects. The Mods shelf defaults to showing compatible projects across Minecraft versions; the **Other game versions** switch can narrow results to the integrated game target.
+- Java mod jars are checksum-checked and inspected by the native content-port checker. Only supported portable content is imported; Java bytecode, Mixins and unsupported code features are not executed.
+- Modrinth resource packs and shader packs remain available with compatibility warnings, checked downloads and install/remove management.
+- Telemetry uploads and live-player-count fetching are disabled by the MiD patch.
+- The APK verification workflow checks package ID, label, version name/code, APK signature/alignment and the native game library before publishing the workflow artifact.
 
-## Version support
+## What can actually launch
 
-The Rust backend can launch only the exact game versions built and validated for it. In this build that is `26.3`. The catalog's **Other game versions** switch reveals older/newer content projects, not additional playable game versions. See [ENGINE_SUPPORT.md](ENGINE_SUPPORT.md).
+The Rust backend currently launches the integrated target `26.3` only. The content browser may show mods/resource packs made for other game versions, but that does **not** mean those game versions can be installed or launched.
 
-A Java runtime/renderer backend is not integrated. Vanilla Java versions and Java loaders such as Fabric, Forge, NeoForge, Quilt and OptiFine cannot be launched by the Rust engine. Adding them requires a separate Java backend, runtime packaging, renderer integration, version routing and device tests; the selector will not pretend those versions are installed.
+A Java runtime/renderer backend is not integrated yet. Vanilla Java versions and loaders such as Fabric, Forge, NeoForge, Quilt and OptiFine are not launchable by this Rust engine. The version selector must not enable those combinations until a Java backend is embedded and tested. See [ENGINE_SUPPORT.md](ENGINE_SUPPORT.md).
 
-## Build
+## Build and verification
 
-Run **Actions → MiD Android APK → Run workflow** in this repository and choose an ABI. The workflow checks out the pinned upstream source, applies the MiD patch, builds the native library, packages and verifies the APK, then uploads it as an artifact.
+Open **Actions → MiD Android APK → Run workflow** and select a device ABI. The workflow checks out the pinned source revision, applies the repeatable MiD patch, builds the native Rust client, packages the APK, then verifies the APK before uploading it.
 
-For local builds, use `mid/build-local.sh`. See [UPSTREAM.md](UPSTREAM.md) for the pinned source and license notices.
+The APK artifact is named `MiD-0.2.0-arm64-v8a.apk` for the default ABI. GitHub Actions also publishes `MiD-Source-Notice.zip` with the exact source patch and upstream license notices.
+
+For local source builds, run `mid/build-local.sh`. See [UPSTREAM.md](UPSTREAM.md) for the pinned source and attribution terms.
