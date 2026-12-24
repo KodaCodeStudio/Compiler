@@ -1,7 +1,7 @@
 {
   "schema": 2,
-  "app_version": "0.2.0",
-  "version_code": 2,
+  "app_version": "0.2.1",
+  "version_code": 3,
   "default_backend": "rust-horizon",
   "routing_policy": "exact-tested-match-only",
   "backends": [
@@ -75,5 +75,12 @@
   "telemetry": {
     "uploads": false,
     "live_count": false
+  },
+  "update_check": {
+    "repository": "midxbro/MiD",
+    "on_every_launch": true,
+    "network_timeout_seconds": 3,
+    "offline_behavior": "skip_silently",
+    "release_asset_pattern": "MiD-{version}-{abi}.apk"
   }
 }
