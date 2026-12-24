@@ -125,7 +125,22 @@ def main() -> None:
         dark, count = re.subn(rf"(?m)^(\s*{re.escape(field)}:\s*)0x[0-9a-fA-F]{{6}}", rf"\g<1>0x{color}", dark)
         if count != 1:
             raise SystemExit(f"MiD theme patch expected one DARK.{field}, found {count}")
+
     theme.write_text(theme_text[:start] + dark + theme_text[end:], encoding="utf-8")
+
+    # Replace the standalone upstream product name in Rust-side UI strings and diagnostic text.
+    # Lowercase file extensions and JNI/package identifiers are intentionally retained.
+    rust_sources = ROOT / "crates/horizon-client/src"
+    rust_files = list((rust_sources / "game/starling").rglob("*.rs"))
+    rust_files += list((rust_sources / "ha_launcher").rglob("*.rs"))
+    rust_files += [rust_sources / "starling_releases.rs"]
+    for path in rust_files:
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        branded = re.sub(r"\bStarling\b", "MiD", text)
+        if branded != text:
+            path.write_text(branded, encoding="utf-8")
 
     # Keep the app-facing identity MiD while retaining upstream namespaces, license notices,
     # JNI symbols and legacy file formats needed to read old data safely.
