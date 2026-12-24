@@ -55,8 +55,8 @@ def main() -> None:
     replace_once(build, 'APPLICATION_ID = "io.github.juanluci.starling"',
                  'APPLICATION_ID = "com.kodacodestudio.mid"', "application id")
     replace_once(build, 'LABEL = "Starling"', 'LABEL = "MiD"', "app label")
-    replace_once(build, 'VERSION_NAME = "0.9.0"', 'VERSION_NAME = "0.2.0"', "app version")
-    replace_once(build, 'VERSION_CODE = 14', 'VERSION_CODE = 2', "version code")
+    replace_once(build, 'VERSION_NAME = "0.9.0"', 'VERSION_NAME = "0.2.1"', "app version")
+    replace_once(build, 'VERSION_CODE = 14', 'VERSION_CODE = 3', "version code")
     replace_once(build, 'apk = out / f"starling', 'apk = out / f"mid', "APK filename")
     replace_once(build, '"horizon.png"', '"mid.png"', "launcher icon source")
 
