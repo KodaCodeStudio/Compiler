@@ -7,19 +7,63 @@
       "id": "rust-horizon",
       "runtime": "native-rust-vulkan",
       "state": "integrated",
-      "validated_game_target": ["26.3"],
-      "mod_formats": [".hmod", "supported-native-horizon-mods"]
+      "validated_game_target": [
+        "26.3"
+      ],
+      "mod_formats": [
+        ".hmod",
+        "supported-native-horizon-mods"
+      ]
     },
     {
       "id": "java-compat",
       "runtime": "android-java-compatibility",
       "state": "not-integrated",
       "validated_game_target": [],
-      "mod_loaders": ["vanilla", "fabric", "forge", "neoforge", "quilt", "optifine"]
+      "mod_loaders": [
+        "vanilla",
+        "fabric",
+        "forge",
+        "neoforge",
+        "quilt",
+        "optifine"
+      ]
     }
   ],
   "authentication": {
     "microsoft": "ownership-verified",
     "offline": "local-singleplayer-and-offline-mode-servers-only"
+  },
+  "catalog": {
+    "mod_sources": [
+      "Horizon curated registry",
+      "Modrinth"
+    ],
+    "java_mod_handling": "checked-content-port-only; Java bytecode is not executed",
+    "supported_port_loaders": [
+      "fabric",
+      "forge",
+      "neoforge",
+      "quilt"
+    ],
+    "other_game_versions_toggle": true,
+    "modrinth_java_mod_minimum_game_version": "1.21+",
+    "resource_pack_sources": [
+      "Modrinth"
+    ],
+    "shader_pack_sources": [
+      "Modrinth",
+      "Horizon"
+    ]
+  },
+  "performance_defaults": {
+    "new_profiles": "super-performance",
+    "render_distance_max": 8,
+    "simulation_distance_max": 6,
+    "disable_clouds": true,
+    "disable_smooth_lighting": true,
+    "disable_entity_shadows": true,
+    "disable_game_animations": true,
+    "user_can_change": true
   }
 }
