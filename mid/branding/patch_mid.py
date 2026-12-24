@@ -55,8 +55,8 @@ def main() -> None:
     replace_once(build, 'APPLICATION_ID = "io.github.juanluci.starling"',
                  'APPLICATION_ID = "com.kodacodestudio.mid"', "application id")
     replace_once(build, 'LABEL = "Starling"', 'LABEL = "MiD"', "app label")
-    replace_once(build, 'VERSION_NAME = "0.9.0"', 'VERSION_NAME = "0.1.0"', "app version")
-    replace_once(build, 'VERSION_CODE = 14', 'VERSION_CODE = 1', "version code")
+    replace_once(build, 'VERSION_NAME = "0.9.0"', 'VERSION_NAME = "0.2.0"', "app version")
+    replace_once(build, 'VERSION_CODE = 14', 'VERSION_CODE = 2', "version code")
     replace_once(build, 'apk = out / f"starling', 'apk = out / f"mid', "APK filename")
     replace_once(build, '"horizon.png"', '"mid.png"', "launcher icon source")
 
@@ -134,6 +134,32 @@ def main() -> None:
     replace_in_file(manifest, "shared to\n     Starling", "shared to\n     MiD")
     replace_in_file(manifest, "Starling's own extension", "MiD's own extension")
     replace_in_file(manifest, "Starling's folder", "MiD's folder")
+
+    replace_once(
+        manifest,
+        '                <data android:pathPattern=".*\\\\.starling" />',
+        '                <data android:pathPattern=".*\\\\.mid" />\n'
+        '                <data android:pathPattern=".*\\\\..*\\\\.mid" />\n'
+        '                <data android:pathPattern=".*\\\\..*\\\\..*\\\\.mid" />\n'
+        '                <data android:pathPattern=".*\\\\.starling" />',
+        "MiD archive extension with legacy support",
+    )
+    replace_in_file(
+        manifest,
+        "MiD's own extension (.starling: any of them, told apart by what it holds)",
+        "MiD archive extension (.mid; legacy .starling files remain supported)",
+    )
+    replace_in_file(manifest, "@style/Starling.Game", "@style/MiD.Game")
+
+    diagnostics = ROOT / "packaging/android/res/values/diagnostics.xml"
+    replace_in_file(diagnostics, "Starling did not finish starting", "MiD did not finish starting")
+    replace_in_file(diagnostics, "Starling starts with", "MiD starts with")
+
+    for theme_path in (
+        ROOT / "packaging/android/res/values/themes.xml",
+        ROOT / "packaging/android/res/values-v31/themes.xml",
+    ):
+        replace_in_file(theme_path, "Starling.Game", "MiD.Game")
 
     folders = ROOT / "packaging/android/res/values/folders.xml"
     replace_once(
