@@ -1,5 +1,7 @@
 {
-  "schema": 1,
+  "schema": 2,
+  "app_version": "0.2.0",
+  "version_code": 2,
   "default_backend": "rust-horizon",
   "routing_policy": "exact-tested-match-only",
   "backends": [
@@ -10,6 +12,9 @@
       "validated_game_target": [
         "26.3"
       ],
+      "validated_abi": [
+        "arm64-v8a"
+      ],
       "mod_formats": [
         ".hmod",
         "supported-native-horizon-mods"
@@ -17,7 +22,7 @@
     },
     {
       "id": "java-compat",
-      "runtime": "android-java-compatibility",
+      "runtime": "android-jvm-renderer",
       "state": "not-integrated",
       "validated_game_target": [],
       "mod_loaders": [
@@ -30,24 +35,20 @@
       ]
     }
   ],
-  "authentication": {
-    "microsoft": "ownership-verified",
-    "offline": "local-singleplayer-and-offline-mode-servers-only"
-  },
   "catalog": {
     "mod_sources": [
       "Horizon curated registry",
       "Modrinth"
     ],
-    "java_mod_handling": "checked-content-port-only; Java bytecode is not executed",
-    "supported_port_loaders": [
+    "java_mod_handling": "checksum-verified jar inspection and portable-content conversion only; Java bytecode is not executed",
+    "recognised_input_loaders": [
       "fabric",
       "forge",
       "neoforge",
       "quilt"
     ],
-    "other_game_versions_toggle": true,
-    "modrinth_java_mod_minimum_game_version": "1.21+",
+    "cross_version_content_search_default": true,
+    "game_version_switch": "content filters only; does not change runtime",
     "resource_pack_sources": [
       "Modrinth"
     ],
@@ -65,5 +66,13 @@
     "disable_entity_shadows": true,
     "disable_game_animations": true,
     "user_can_change": true
+  },
+  "authentication": {
+    "microsoft": "ownership-verified",
+    "offline": "local-singleplayer-and-offline-mode-servers-only"
+  },
+  "telemetry": {
+    "uploads": false,
+    "live_count": false
   }
 }
