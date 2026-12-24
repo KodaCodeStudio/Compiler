@@ -34,6 +34,8 @@ jobs:
     env:
       ABI: ${{ inputs.abi || 'arm64-v8a' }}
       MID_UPSTREAM_COMMIT: 1541394ca139a7309c1532af067bee869622fb90
+      MID_APP_VERSION: 0.2.0
+      MID_VERSION_CODE: 2
     steps:
       - name: Checkout MiD build instructions
         uses: actions/checkout@v4
@@ -84,6 +86,8 @@ jobs:
           python -m py_compile .mid-patch.py
           grep -q 'APPLICATION_ID = "com.kodacodestudio.mid"' packaging/android/build_apk.py
           grep -q 'LABEL = "MiD"' packaging/android/build_apk.py
+          grep -q 'VERSION_NAME = "0.2.0"' packaging/android/build_apk.py
+          grep -q 'VERSION_CODE = 2' packaging/android/build_apk.py
           grep -q 'KodaCodeStudio/Compiler' crates/horizon-client/src/starling_releases.rs
 
       - name: Install pinned Rust toolchain and Android target
@@ -112,16 +116,22 @@ jobs:
         shell: bash
         working-directory: upstream/starling
         run: |
-          APK="target/android/mid-0.1.0-${ABI}.apk"
+          APK="target/android/mid-${MID_APP_VERSION}-${ABI}.apk"
+          DIST_APK="$GITHUB_WORKSPACE/dist/MiD-${MID_APP_VERSION}-${ABI}.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.kodacodestudio.mid'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "application-label:'MiD'"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          grep -F "package: name='com.kodacodestudio.mid'" <<< "$BADGING"
+          grep -F "application-label:'MiD'" <<< "$BADGING"
+          grep -F "versionCode='${MID_VERSION_CODE}'" <<< "$BADGING"
+          grep -F "versionName='${MID_APP_VERSION}'" <<< "$BADGING"
           unzip -l "$APK" | grep -F "lib/${ABI}/libhorizon_android.so"
+          unzip -l "$APK" | grep -F "classes.dex"
           mkdir -p "$GITHUB_WORKSPACE/dist"
-          cp "$APK" "$GITHUB_WORKSPACE/dist/MiD-0.1.0-${ABI}.apk"
-          sha256sum "$GITHUB_WORKSPACE/dist/MiD-0.1.0-${ABI}.apk"
-          file "$GITHUB_WORKSPACE/dist/MiD-0.1.0-${ABI}.apk"
+          cp "$APK" "$DIST_APK"
+          sha256sum "$DIST_APK" | tee "$DIST_APK.sha256"
+          file "$DIST_APK"
 
       - name: Publish reproducible build recipe and upstream license notice
         shell: bash
@@ -139,7 +149,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MiD-Android-APK-${{ inputs.abi || 'arm64-v8a' }}
-          path: dist/MiD-0.1.0-${{ inputs.abi || 'arm64-v8a' }}.apk
+          path: dist/MiD-0.2.0-${{ inputs.abi || 'arm64-v8a' }}.apk
           if-no-files-found: error
           retention-days: 30
 
