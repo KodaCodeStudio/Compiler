@@ -1,4 +1,4 @@
-# MiD 0.2.0 — engine and compatibility matrix
+# MiD 0.2.1 — engine and compatibility matrix
 
 ## Game backends
 
@@ -12,7 +12,7 @@ The Rust engine is not a JVM launcher. A dropdown populated from Mojang metadata
 ## Version selector rules
 
 - Only exact backend/version combinations that pass launch tests may be selectable.
-- MiD 0.2.0's playable version is `26.3` on the Rust backend.
+- MiD 0.2.1's playable version is `26.3` on the Rust backend.
 - The Content Hub's **Other game versions** filter controls mod/resource-pack search only. It does not switch the game's runtime.
 - Metadata for unsupported Java versions may be researched, but should remain visibly unavailable until the Java backend exists.
 - Do not mix mod loader compatibility with vanilla client-version support.
@@ -45,3 +45,7 @@ New or previously unset launcher profiles start with Super Performance enabled. 
 ## Accounts and game files
 
 Minecraft assets are not bundled. Players prepare game resources from their own legally obtained copy. Microsoft ownership verification remains enabled for online-mode services. Local/offline profiles are for local singleplayer and servers configured for offline mode.
+
+## Startup update check
+
+MiD checks `midxbro/MiD` on every launch in a background thread. The request is limited to 3 seconds; no connection or no published release is silently ignored. Release assets must be named `MiD-{version}-{abi}.apk` for the installed ABI.
