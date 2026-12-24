@@ -219,6 +219,21 @@ def main() -> None:
         "Mods catalog search",
     )
 
+    # First-run performance profile: keep the game responsive on mobile hardware.
+    settings = ROOT / "crates/horizon-client/src/ha_launcher/catalog.rs"
+    replace_once(
+        settings,
+        '        let mut config: Self = serde_json::from_value(value.clone()).unwrap_or_default();',
+        '        let mut config: Self = serde_json::from_value(value.clone()).unwrap_or_default();\n'
+        '        if value.get("super_perf_mode").is_none() {\n'
+        '            config.super_perf_mode = true;\n'
+        '        }\n'
+        '        if value.get("disable_game_animations").is_none() {\n'
+        '            config.disable_game_animations = true;\n'
+        '        }',
+        "first-run performance defaults",
+    )
+
     catalog_ui = ROOT / "crates/horizon-client/src/game/starling/mod_catalog.rs"
     replace_once(
         catalog_ui,
