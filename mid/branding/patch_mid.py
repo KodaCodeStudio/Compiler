@@ -63,8 +63,8 @@ def main() -> None:
     releases = ROOT / "crates/horizon-client/src/starling_releases.rs"
     replace_once(
         releases,
-        'pub const REPOSITORIES: [&str; 1] = ["midxbro/MiD"];',
-        'pub const REPOSITORIES: [&str; 1] = ["KodaCodeStudio/Compiler"];',
+        'pub const REPOSITORIES: [&str; 2] = ["starling-client/starling", "JuanLuci/starling"];',
+        'pub const REPOSITORIES: [&str; 1] = ["KodaCodeStudio/Compiler"];\\n\\n/// The repository for MiD APK releases, separate from native mod builds.\\npub const UPDATE_REPOSITORIES: [&str; 1] = ["midxbro/MiD"];',
         "update repository list",
     )
     replace_in_file(releases, '"starling-{version}-{abi}.apk"', '"MiD-{version}-{abi}.apk"')
@@ -77,6 +77,18 @@ def main() -> None:
     replace_in_file(releases, "A Starling release's APK.", "A MiD release's APK.")
 
     update_offer = ROOT / "crates/horizon-client/src/game/starling/update_offer.rs"
+    replace_once(
+        update_offer,
+        'for repository in releases::REPOSITORIES {',
+        'for repository in releases::UPDATE_REPOSITORIES {',
+        "use the MiD APK release repository",
+    )
+    replace_once(
+        update_offer,
+        'if errors.len() == releases::REPOSITORIES.len() {',
+        'if errors.len() == releases::UPDATE_REPOSITORIES.len() {',
+        "count MiD APK release repositories",
+    )
     replace_once(
         update_offer,
         '.timeout(Duration::from_secs(15))',
