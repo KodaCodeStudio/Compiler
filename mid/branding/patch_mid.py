@@ -63,18 +63,67 @@ def main() -> None:
     releases = ROOT / "crates/horizon-client/src/starling_releases.rs"
     replace_once(
         releases,
-        'pub const REPOSITORIES: [&str; 2] = ["starling-client/starling", "JuanLuci/starling"];',
+        'pub const REPOSITORIES: [&str; 1] = ["midxbro/MiD"];',
         'pub const REPOSITORIES: [&str; 1] = ["KodaCodeStudio/Compiler"];',
         "update repository list",
     )
-    replace_in_file(releases, '"starling-{version}-{abi}.apk"', '"mid-{version}-{abi}.apk"')
-    replace_in_file(releases, '"starling-', '"mid-')
+    replace_in_file(releases, '"starling-{version}-{abi}.apk"', '"MiD-{version}-{abi}.apk"')
+    replace_in_file(releases, '"starling-', '"MiD-')
     replace_in_file(
         releases,
         'https://raw.githubusercontent.com/starling-client/starling/starling/packaging/android/build-server.txt',
         'https://raw.githubusercontent.com/KodaCodeStudio/Compiler/main/mid/build-server.txt',
     )
     replace_in_file(releases, "A Starling release's APK.", "A MiD release's APK.")
+
+    update_offer = ROOT / "crates/horizon-client/src/game/starling/update_offer.rs"
+    replace_once(
+        update_offer,
+        '.timeout(Duration::from_secs(15))',
+        '.timeout(Duration::from_secs(3))',
+        "startup update-check timeout",
+    )
+    replace_once(
+        update_offer,
+        'use std::time::{Duration, SystemTime, UNIX_EPOCH};',
+        'use std::time::Duration;',
+        "startup update-check imports",
+    )
+    replace_once(
+        update_offer,
+        '/// How long Tomorrow keeps the prompt away.\nconst LATER: Duration = Duration::from_secs(24 * 60 * 60);\n\n',
+        '',
+        "check updates on every launch",
+    )
+    replace_once(
+        update_offer,
+        '/// Written by Tomorrow: the time (Unix seconds) before which the prompt is not made.\nfn later() -> PathBuf {\n    horizon_client::logging::private_home().join("update-later")\n}\n\nfn now() -> u64 {\n    SystemTime::now()\n        .duration_since(UNIX_EPOCH)\n        .map_or(0, |d| d.as_secs())\n}\n\n',
+        '',
+        "remove daily update snooze",
+    )
+    replace_once(
+        update_offer,
+        '            let until = std::fs::read_to_string(later())\n                .ok()\n                .and_then(|t| t.trim().parse::<u64>().ok());\n            if until.is_some_and(|t| now() < t) {\n                return;\n            }\n',
+        '',
+        "check for updates on every app start",
+    )
+    replace_once(
+        update_offer,
+        '&["Update", "Tomorrow", "No"]',
+        '&["Update", "Later", "No"]',
+        "per-launch update prompt action",
+    )
+    replace_once(
+        update_offer,
+        '            (Stage::Ask, 1) => {\n                let _ = std::fs::write(later(), (now() + LATER.as_secs()).to_string());\n                offer.stage = None;',
+        '            (Stage::Ask, 1) => {\n                offer.stage = None;',
+        "dismiss update prompt for this launch only",
+    )
+    replace_in_file(
+        update_offer,
+        "Tomorrow asks again in a day; No, at the next start.",
+        "Later closes this prompt; every new app launch checks again.",
+    )
 
     update_ui = ROOT / "crates/horizon-client/src/game/starling/update_offer.rs"
     text = re.sub(r"\bStarling\b", "MiD", update_ui.read_text(encoding="utf-8"))
