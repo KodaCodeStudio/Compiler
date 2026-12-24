@@ -64,7 +64,7 @@ def main() -> None:
     replace_once(
         releases,
         'pub const REPOSITORIES: [&str; 2] = ["starling-client/starling", "JuanLuci/starling"];',
-        'pub const REPOSITORIES: [&str; 1] = ["KodaCodeStudio/Compiler"];\\n\\n/// The repository for MiD APK releases, separate from native mod builds.\\npub const UPDATE_REPOSITORIES: [&str; 1] = ["midxbro/MiD"];',
+        'pub const REPOSITORIES: [&str; 1] = ["KodaCodeStudio/Compiler"];\n\n/// The repository for MiD APK releases, separate from native mod builds.\npub const UPDATE_REPOSITORIES: [&str; 1] = ["midxbro/MiD"];',
         "update repository list",
     )
     replace_in_file(releases, '"starling-{version}-{abi}.apk"', '"MiD-{version}-{abi}.apk"')
