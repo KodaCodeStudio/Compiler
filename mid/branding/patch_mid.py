@@ -311,7 +311,7 @@ def main() -> None:
         '    }',
         '    pub(super) fn open_catalog_on(&mut self, shelf: Shelf) {\n'
         '        self.catalog.shelf = shelf;\n'
-        '        self.catalog.everything = shelf == Shelf::Mods;\n'
+        '        self.catalog.everything = matches!(shelf, Shelf::Mods | Shelf::ResourcePacks);\n'
         '        self.open_catalog();\n'
         '    }',
         "show compatible community mod versions by default",
