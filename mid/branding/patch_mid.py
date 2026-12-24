@@ -126,6 +126,128 @@ def main() -> None:
         if count != 1:
             raise SystemExit(f"MiD theme patch expected one DARK.{field}, found {count}")
     theme.write_text(theme_text[:start] + dark + theme_text[end:], encoding="utf-8")
+
+    # Keep the app-facing identity MiD while retaining upstream namespaces, license notices,
+    # JNI symbols and legacy file formats needed to read old data safely.
+    manifest = ROOT / "packaging/android/AndroidManifest.xml"
+    replace_in_file(manifest, "The Starling folder", "The MiD folder")
+    replace_in_file(manifest, "shared to\n     Starling", "shared to\n     MiD")
+    replace_in_file(manifest, "Starling's own extension", "MiD's own extension")
+    replace_in_file(manifest, "Starling's folder", "MiD's folder")
+
+    folders = ROOT / "packaging/android/res/values/folders.xml"
+    replace_once(
+        folders,
+        "choose Starling in its menu.",
+        "choose MiD in its menu.",
+        "game-folder picker label",
+    )
+
+    onboarding = ROOT / "crates/horizon-client/src/game/starling/setup/onboarding.rs"
+    replace_in_file(onboarding, '"Starling: ', '"MiD: ')
+
+    # The public shared-storage folder is MiD/. Migrate old data once, without overwriting it.
+    activity = java_root / "StarlingActivity.java"
+    replace_once(
+        activity,
+        '        return allowed\n'
+        '                ? new File(Environment.getExternalStorageDirectory(), name).getPath()\n'
+        '                : null;',
+        '        File root = Environment.getExternalStorageDirectory();\n'
+        '        File current = new File(root, name);\n'
+        '        String legacyName = id.endsWith(".dev") ? "StarlingDev"\n'
+        '                : id.endsWith(".preview") ? "StarlingPreview" : "Starling";\n'
+        '        File legacy = new File(root, legacyName);\n'
+        '        if (!current.exists() && legacy.isDirectory()) {\n'
+        '            legacy.renameTo(current);\n'
+        '        }\n'
+        '        return allowed ? current.getPath() : null;',
+        "legacy game-folder migration",
+    )
+
+    # Show more community mods. Java jars are only inspected and ported as data; bytecode is
+    # never executed by the Rust engine. The existing installer rejects unsupported/code-only mods.
+    catalog = ROOT / "crates/starling-catalog/src/lib.rs"
+    replace_once(
+        catalog,
+        '        Shelf::Mods => {\n'
+        '            // Left out first, then paged: a page that lost all its rows would look like the end.\n'
+        '            let mut query = Query::new(text, Kind::Mod);\n'
+        '            query.limit = usize::MAX;\n'
+        '            Ok(Registry\n'
+        '                .search(&query)?\n'
+        '                .into_iter()\n'
+        '                .filter(|p| p.support().installable())\n'
+        '                .filter(|p| NATIVE_MODS_BUILD || !is_native_mod(p))\n'
+        '                .filter(|p| !hidden_native_mod(p))\n'
+        '                .skip(offset)\n'
+        '                .take(limit)\n'
+        '                .collect())\n'
+        '        }\n',
+        '        Shelf::Mods => {\n'
+        '            // Reviewed native mods first, then Java mods whose portable content can be checked.\n'
+        '            let mut query = Query::new(text, Kind::Mod);\n'
+        '            query.limit = usize::MAX;\n'
+        '            let registry = Registry.search(&query).map(|rows| {\n'
+        '                rows.into_iter()\n'
+        '                    .filter(|p| p.support().installable())\n'
+        '                    .filter(|p| NATIVE_MODS_BUILD || !is_native_mod(p))\n'
+        '                    .filter(|p| !hidden_native_mod(p))\n'
+        '                    .collect::<Vec<_>>()\n'
+        '            });\n'
+        '            let (registry_rows, registry_error) = match registry {\n'
+        '                Ok(rows) => (rows, None),\n'
+        '                Err(error) => (Vec::new(), Some(error)),\n'
+        '            };\n'
+        '            let registry_count = registry_rows.len();\n'
+        '            let mut page = registry_rows.into_iter().skip(offset).take(limit).collect::<Vec<_>>();\n'
+        '            if page.len() < limit {\n'
+        '                let mut java_query = Query::new(text, Kind::Mod);\n'
+        '                java_query.everything = everything;\n'
+        '                java_query.offset = offset.saturating_sub(registry_count);\n'
+        '                java_query.limit = limit - page.len();\n'
+        '                match Modrinth.search(&java_query) {\n'
+        '                    Ok(rows) => page.extend(rows.into_iter().filter(|p| p.support().installable())),\n'
+        '                    Err(error) if page.is_empty() => {\n'
+        '                        return Err(registry_error.unwrap_or(error));\n'
+        '                    }\n'
+        '                    Err(error) => log::warn!("MiD: Modrinth mod search failed: {error}"),\n'
+        '                }\n'
+        '            }\n'
+        '            Ok(page)\n'
+        '        }\n',
+        "Mods catalog search",
+    )
+
+    catalog_ui = ROOT / "crates/horizon-client/src/game/starling/mod_catalog.rs"
+    replace_once(
+        catalog_ui,
+        'let about = starling_catalog::caution(project).unwrap_or_else(|| project.summary.clone());',
+        'let about = format!(\n'
+        '            "[{}] {}",\n'
+        '            project.source.label(),\n'
+        '            starling_catalog::caution(project).unwrap_or_else(|| project.summary.clone()),\n'
+        '        );',
+        "catalog result source and compatibility label",
+    )
+    replace_once(
+        catalog_ui,
+        '    if card.shelf == Shelf::ResourcePacks {\n'
+        '        let name = if card.everything {\n'
+        '            "Other game versions: On"\n'
+        '        } else {\n'
+        '            "Other game versions: Off"\n'
+        '        };',
+        '    if matches!(card.shelf, Shelf::ResourcePacks | Shelf::Mods) {\n'
+        '        let name = if card.everything {\n'
+        '            "Other game versions: On"\n'
+        '        } else {\n'
+        '            "Other game versions: Off"\n'
+        '        };',
+        "catalog other-version toggle for mods",
+    )
+    replace_once(catalog_ui, '"Catalog",', '"MiD Content Hub",', "catalog title")
+
     make_icon()
     print("MiD branding, update endpoint, package id, icon and dark palette applied.")
 
