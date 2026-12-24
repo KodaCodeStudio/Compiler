@@ -211,7 +211,7 @@ def main() -> None:
         '                    Err(error) if page.is_empty() => {\n'
         '                        return Err(registry_error.unwrap_or(error));\n'
         '                    }\n'
-        '                    Err(error) => log::warn!("MiD: Modrinth mod search failed: {error}"),\n'
+        '                    Err(_error) => {},\n'
         '                }\n'
         '            }\n'
         '            Ok(page)\n'
