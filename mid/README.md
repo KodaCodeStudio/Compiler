@@ -17,7 +17,7 @@ MiD is an unofficial Android launcher around a native Rust/Vulkan Minecraft Java
 - Rebranded launcher identity, app icon, dark aqua palette, system folder name and user-facing diagnostics/update text.
 - Migrates an existing shared `Starling` folder to `MiD` only when the destination does not already exist; legacy `.starling` archives remain readable while `.mid` is registered as the new MiD archive extension.
 - Performance-first defaults for new profiles: Super Performance mode, reduced render/simulation distance, fewer effects and disabled game animations. Players can change settings later.
-- Content Hub includes the reviewed Horizon/Rust registry and Modrinth's Java mod projects. The Mods shelf defaults to showing compatible projects across Minecraft versions; the **Other game versions** switch can narrow results to the integrated game target.
+- Content Hub includes the reviewed Horizon/Rust registry and Modrinth's Java mod projects. The Mods and Resource Packs shelves default to showing community projects across Minecraft versions with compatibility warnings; the **Other game versions** switch can narrow results to the integrated game target.
 - Java mod jars are checksum-checked and inspected by the native content-port checker. Only supported portable content is imported; Java bytecode, Mixins and unsupported code features are not executed.
 - Modrinth resource packs and shader packs remain available with compatibility warnings, checked downloads and install/remove management.
 - Telemetry uploads and live-player-count fetching are disabled by the MiD patch.
