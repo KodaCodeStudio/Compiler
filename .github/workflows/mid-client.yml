@@ -1,0 +1,60 @@
+name: MiD Client Windows x64
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mid-client.zip'
+      - '.github/workflows/mid-client.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build MiD Client (Windows x64)
+    runs-on: windows-latest
+    steps:
+      - name: Check out Compiler repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract uploaded source
+        shell: pwsh
+        run: |
+          Expand-Archive -LiteralPath 'mid-client.zip' -DestinationPath '_build' -Force
+          if (!(Test-Path '_build/package.json')) { throw 'Uploaded MiD Client package.json is missing.' }
+          if (!(Test-Path '_build/main.js')) { throw 'Uploaded Electron entry point is missing.' }
+          if (!(Test-Path '_build/core.js')) { throw 'Uploaded core module is missing.' }
+      - name: Install dependencies
+        working-directory: _build
+        run: npm install --no-audit --no-fund
+      - name: Build Windows x64 installer
+        working-directory: _build
+        run: npx electron-builder --win nsis --x64 --publish never
+      - name: Verify application and installer
+        shell: pwsh
+        run: |
+          $app = '_build/dist/win-unpacked/MiD Client.exe'
+          if (!(Test-Path $app)) { throw 'Packaged MiD Client application was not produced.' }
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $app))
+          if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw 'Packaged application is not a valid Windows PE executable.' }
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+          if ($peOffset -lt 64 -or $peOffset + 6 -ge $bytes.Length) { throw 'Invalid application PE header.' }
+          if ($bytes[$peOffset] -ne 0x50 -or $bytes[$peOffset + 1] -ne 0x45) { throw 'Missing application PE signature.' }
+          if ([BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) { throw 'MiD Client application is not Windows x64 (AMD64).' }
+          $installers = @(Get-ChildItem -LiteralPath '_build/dist' -Filter '*.exe' -File)
+          if ($installers.Count -lt 1) { throw 'NSIS setup installer was not produced.' }
+          $installer = $installers | Sort-Object Name | Select-Object -First 1
+          $setupBytes = [System.IO.File]::ReadAllBytes($installer.FullName)
+          if ($setupBytes.Length -lt 256 -or $setupBytes[0] -ne 0x4D -or $setupBytes[1] -ne 0x5A) { throw 'Setup output is not a valid Windows executable.' }
+          Copy-Item $installer.FullName '_build/dist/MiD-Client-Setup.exe' -Force
+          Get-Item '_build/dist/MiD-Client-Setup.exe' | Format-List Name,Length
+          Get-FileHash '_build/dist/MiD-Client-Setup.exe' -Algorithm SHA256
+      - name: Upload verified Windows x64 installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiD-Client-Windows-x64
+          path: _build/dist/MiD-Client-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
