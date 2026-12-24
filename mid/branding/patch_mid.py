@@ -279,12 +279,16 @@ def main() -> None:
     replace_once(
         catalog_ui,
         'let about = starling_catalog::caution(project).unwrap_or_else(|| project.summary.clone());',
-        'let about = format!(\n'
-        '            "[{}] {}",\n'
-        '            project.source.label(),\n'
-        '            starling_catalog::caution(project).unwrap_or_else(|| project.summary.clone()),\n'
-        '        );',
-        "catalog result source and compatibility label",
+        'let versions = if project.game_versions.len() > 4 {\n'
+        '            format!("{} +{} more", project.game_versions.iter().take(4).cloned().collect::<Vec<_>>().join(", "), project.game_versions.len() - 4)\n'
+        '        } else {\n'
+        '            project.game_versions.join(", ")\n'
+        '        };\n'
+        '        let versions = if versions.is_empty() { "unknown".to_owned() } else { versions };\n'
+        '        let loaders = if project.loaders.is_empty() { "unspecified".to_owned() } else { project.loaders.join(", ") };\n'
+        '        let summary = starling_catalog::caution(project).unwrap_or_else(|| project.summary.clone());\n'
+        '        let about = format!("[{}] MC {} | {} | {}", project.source.label(), versions, loaders, summary);',
+        "catalog source, game-version and loader metadata",
     )
     replace_once(
         catalog_ui,
