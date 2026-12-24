@@ -25,7 +25,7 @@ The in-game Content Hub combines:
 
 Modrinth jars are downloaded with published checksums, inspected and converted to portable data. The result may include blocks, items, recipes, tags, loot or world-generation when the checker reports support. Java bytecode is never executed. Fabric, Forge, NeoForge and Quilt are recognised as input mod ecosystems for this *data-porting* route, not as Java runtimes installed into MiD. Mixins, performance mods, Java libraries without portable content and code-only features are not runnable through this path.
 
-The Mods shelf defaults to searching community content across supported content versions. Turning **Other game versions** off narrows that search to the integrated game target. Every result's source and compatibility warning should be preserved.
+The Mods and Resource Packs shelves default to searching across community content versions. Turning **Other game versions** off narrows those searches to the integrated game target. Every result's source and compatibility warning should be preserved.
 
 Resource packs and shader packs use supported Modrinth/Horizon sources, checksum-verified downloads and install/remove tracking. A pack targeting another game version may still display incorrectly.
 
