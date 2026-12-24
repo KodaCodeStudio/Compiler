@@ -140,6 +140,7 @@ jobs:
           cp mid/README.md mid/RELEASE_NOTES_0.2.0.md mid/UPSTREAM.md mid/ENGINE_SUPPORT.md mid/engine-support.json mid/upstream.lock dist/source-notice/
           cp upstream/starling/LICENSE dist/source-notice/UPSTREAM-LICENSE
           cp upstream/starling/LICENSES/MIT-Horizon.txt dist/source-notice/
+          cp upstream/starling/LICENSES/IMPORTS dist/source-notice/UPSTREAM-IMPORTS
           cp upstream/starling/THIRD_PARTY_NOTICES.md dist/source-notice/
           cp mid/branding/patch_mid.py dist/source-notice/
           printf '%s\n' "$UPSTREAM_COMMIT" > dist/source-notice/UPSTREAM_COMMIT.txt
