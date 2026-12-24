@@ -288,6 +288,19 @@ def main() -> None:
         "catalog other-version toggle for mods",
     )
     replace_once(catalog_ui, '"Catalog",', '"MiD Content Hub",', "catalog title")
+    replace_once(
+        catalog_ui,
+        '    pub(super) fn open_catalog_on(&mut self, shelf: Shelf) {\n'
+        '        self.catalog.shelf = shelf;\n'
+        '        self.open_catalog();\n'
+        '    }',
+        '    pub(super) fn open_catalog_on(&mut self, shelf: Shelf) {\n'
+        '        self.catalog.shelf = shelf;\n'
+        '        self.catalog.everything = shelf == Shelf::Mods;\n'
+        '        self.open_catalog();\n'
+        '    }',
+        "show compatible community mod versions by default",
+    )
 
     make_icon()
     print("MiD branding, update endpoint, package id, icon and dark palette applied.")
