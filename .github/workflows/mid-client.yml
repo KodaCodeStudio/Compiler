@@ -26,6 +26,15 @@ jobs:
           if (!(Test-Path '_build/package.json')) { throw 'Uploaded MiD Client package.json is missing.' }
           if (!(Test-Path '_build/main.js')) { throw 'Uploaded Electron entry point is missing.' }
           if (!(Test-Path '_build/core.js')) { throw 'Uploaded core module is missing.' }
+      - name: Check launcher scripts and packaged artwork
+        working-directory: _build
+        shell: pwsh
+        run: |
+          foreach ($file in 'main.js','core.js','preload.js') {
+            node --check $file
+            if ($LASTEXITCODE) { throw "Invalid script $file" }
+          }
+          node -e "const fs=require('fs'); const html=fs.readFileSync('index.html','utf8'); new Function(html.split('<script>')[1].split('</script>')[0]); for(const name of ['mark.png','scene.jpg','app-icon.ico']) if(!fs.statSync(name).size) throw Error(name)"
       - name: Install dependencies
         working-directory: _build
         run: npm install --no-audit --no-fund
