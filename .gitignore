@@ -1,6 +1,10 @@
-/target/
+/build/
 /dist/
+/backend/target/
+/companion/.gradle/
+/companion/build/
 *.exe
-node_modules/
-.tiny/
-release/
+*.zip
+*.log
+uninstall-files.nsh
+.env*

@@ -1,0 +1,38 @@
+name: MiD Windows x64
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          modules: qtwebsockets qtshadertools
+      - run: choco install nsis -y --no-progress
+      - run: node tests/logic.cjs
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --parallel 2
+      - run: ctest --test-dir build --output-on-failure
+      - run: ./package.ps1
+      - name: Verify packaged client
+        run: |
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:QT_QUICK_BACKEND = "software"
+          $p = Start-Process ./dist/MiDClient.exe -ArgumentList "--smoke" -PassThru
+          if (!$p.WaitForExit(30000) -or $p.ExitCode -ne 0) { throw "Packaged startup failed" }
+          Get-FileHash MiDClient-Setup.exe,MiDClient-Portable.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MiDClient-Windows-x64
+          path: |
+            build/MiDClient.exe
+            MiDClient-Portable.zip
+            MiDClient-Setup.exe
+          if-no-files-found: error
