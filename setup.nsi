@@ -23,6 +23,11 @@ Function CreateDesktopShortcut
 FunctionEnd
 Section
  SetOutPath "$INSTDIR"
+ ; Remove unused files from the previous deployment when upgrading.
+ Delete "$INSTDIR\sqldrivers\qsqlmimer.dll"
+ Delete "$INSTDIR\sqldrivers\qsqlpsql.dll"
+ Delete "$INSTDIR\sqldrivers\qsqlodbc.dll"
+ Delete "$INSTDIR\vc_redist.x64.exe"
  File /r "dist\*"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  CreateShortcut "$SMPROGRAMS\MiD Client.lnk" "$INSTDIR\MiDClient.exe"

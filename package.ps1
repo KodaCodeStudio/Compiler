@@ -3,6 +3,8 @@ New-Item -ItemType Directory dist -Force | Out-Null
 Copy-Item build/MiDClient.exe dist/
 windeployqt --release --no-compiler-runtime --qmldir . dist/MiDClient.exe
 if ($LASTEXITCODE) { throw 'Qt deployment failed' }
+# MiD uses only SQLite. Other SQL plugins require external database clients.
+Get-ChildItem dist/sqldrivers -Filter '*.dll' | Where-Object Name -ne 'qsqlite.dll' | Remove-Item
 # Install the x64 redistributable CRT beside the executable for per-user installs.
 $crt = Get-ChildItem -Path (Join-Path $env:VCToolsRedistDir 'x64/Microsoft.VC*.CRT') -Directory |
     Sort-Object Name -Descending | Select-Object -First 1
